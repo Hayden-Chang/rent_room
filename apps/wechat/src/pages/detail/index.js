@@ -153,10 +153,23 @@ Page(withAppShare(protectedPage({data:{touchMenu:null,wheelField:null,id:'',hous
   note(e){this.setData({note:e.detail.value});},saveNote(){attempt(()=>{service().store.answer(this.data.id,this.data.noteId,'note',this.data.note);this.close();this.refresh();});},close(){this.noteFocusRun=(this.noteFocusRun||0)+1;this.setData({sheet:'',noteKeyboardHeight:0,noteFocus:false},this.fillPending?()=>this.scheduleFilling():undefined);wx.hideKeyboard?.();},noop(){},
   openNote(patch){
     const run=this.noteFocusRun=(this.noteFocusRun||0)+1;
+    // Collapse a keyboard left open by another input before mounting the sheet,
+    // so the sheet is not first painted behind it and then pushed up.
+    wx.hideKeyboard?.();
     // Mount the fixed native textarea before requesting its keyboard.
     this.setData({...patch,noteKeyboardHeight:0,noteFocus:false},()=>wx.nextTick(()=>{
       if(this.noteFocusRun===run&&!this.unloaded&&!this.coachHidden&&['note','mediaNote'].includes(this.data.sheet)&&!this.data.house?.archived)this.setData({noteFocus:true});
     }));
+  },
+  maskTap(){
+    // Taps on the dim area never discard a note draft, including the tap that
+    // lands while the sheet is still opening. Once the keyboard is actually up
+    // they only collapse it; 取消/保存 remain the explicit close controls.
+    if(['note','mediaNote'].includes(this.data.sheet)){
+      if(this.data.noteKeyboardHeight>0){wx.hideKeyboard?.();this.noteBlur();}
+      return;
+    }
+    this.close();
   },
   noteBlur(){this.noteFocusRun=(this.noteFocusRun||0)+1;if(this.data.noteFocus)this.setData({noteFocus:false});},
   noteKeyboard(e){if(this.unloaded||this.coachHidden||!['note','mediaNote'].includes(this.data.sheet))return;const height=Number(e.detail.height);if(!Number.isFinite(height)||height<0)return;if(height!==this.data.noteKeyboardHeight)this.setData({noteKeyboardHeight:height});},
