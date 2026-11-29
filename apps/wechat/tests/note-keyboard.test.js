@@ -67,3 +67,26 @@ it('ignores a stale focus request when a second editor has opened',()=>{
  s.tick();expect(s.page.data.noteFocus).toBe(false);
  s.tick();expect(s.page.data.noteFocus).toBe(true);
 });
+it('keeps the dim area from closing either note editor',()=>{
+ expect(mask[':@'].bindtap).toBe('maskTap');
+});
+it.each(['note','mediaNote'])('%s keeps the sheet and draft when the dim area is tapped',sheet=>{
+ const s=fixture(sheet);s.page.data.noteFocus=true;
+ s.dispatch('focus',300);s.page.maskTap();
+ expect(s.page.data.sheet).toBe(sheet);
+ expect(s.page.data.note).toBe('第一行\n第二行');
+ expect(s.page.data.noteFocus).toBe(false);
+ expect(s.hidden()).toBe(1);
+});
+it('a dim-area tap during opening does not cancel the queued keyboard focus',()=>{
+ const s=opening();s.open();s.render();
+ s.page.maskTap();s.tick();
+ expect(s.page.data.sheet).toBe('mediaNote');
+ expect(s.page.data.note).toBe('原备注');
+ expect(s.page.data.noteFocus).toBe(true);
+});
+it('closes a non-note sheet from the dim area',()=>{
+ const s=fixture('note');s.page.data.sheet='link';
+ s.page.maskTap();
+ expect(s.page.data.sheet).toBe('');
+});

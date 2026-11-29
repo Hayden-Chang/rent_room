@@ -86,3 +86,25 @@ npm run check
 固定池 2 号实例的原生证据：资料与亮度 `b34360fdc4f34348aced5529a237ae98`；登录渲染及三轮详情往返 `e38a2f1354bd4bf2b5039e1e3f5bcd7c`；归档容量渲染 `cab0a05e282b4975af3c14ab05fe4e55`。实际按钮为完整不透明亮紫色、登录背景透明；恢复 tabBar 时待完成渲染为 0，三轮导航中首页登录层均为 false；两条记录含一条归档时容量为 1 / 2。主 agent 已查看首页、资料、详情及容量截图。资料证据来自 `22bd991`，与最终候选之间只变更独立容量渲染测试的隔离目录守卫和总数读取，业务、构建输入、资料测试及运行环境完全一致，记录在 `profile-equivalence.json`。
 
 截图、日志和 receipt 汇总于 `apps/wechat/artifacts/merge-review/`。上述原生验证使用身份/房源/资料夹具与导航 API，不宣称真实点击、微信资料选择器、支付或手机转场已验证。此前点击用例的 SDK 查询超时记录继续保留，不能用渲染结果覆盖。用户随后已接受现方案并明确要求合入；原草稿阶段待确认状态由本次合入授权取代，正式发布仍单独处理。
+
+## 2026-11-29 重命名预填与备注弹层误关闭
+
+基线 `a3fd3619fedfbf63961a7b5ccaf53035bb193fd2`，修复两项用户可见缺陷：
+
+- 重命名房源：原实现调用 `prompt('重命名房源')` 未传初始内容，微信可编辑弹窗始终为空输入框。现传入当前房源名作为 `content`；保存名称未变化时不重复写盘。
+- 备注弹层：原遮罩直接绑定 `close`，弹层打开过程中的任何一次外部点击（包括弹层刚创建、键盘尚未弹起时）都会立即关闭并丢弃草稿。现遮罩改为 `maskTap`：清单备注和影像备注不接受遮罩关闭；键盘已实际弹起时只收起键盘，`取消`/`保存` 是唯一关闭入口；其他弹层（关联检查项）仍可点击遮罩关闭。打开备注前先收起其他输入框留下的键盘，避免弹层先绘制在键盘后又被顶起。
+
+失败证据：新增断言在修复前失败——重命名弹窗 `content` 为空（含取消分支），未改名仍产生 1 次写盘，固定遮罩仍绑定 `close`，遮罩点击会关闭两类备注草稿。修复后以下定向测试 10 文件 81 项通过：
+
+```sh
+npm run build
+npx vitest run tests/note-keyboard.test.js tests/home-rename.test.js tests/media-caption.test.js \
+  tests/field-row-inline-actions.test.js tests/field-row-swipe-scope.test.js \
+  tests/detail-navigation.test.js tests/home-performance.test.js tests/custom-cost.test.js \
+  tests/detail-performance.test.js tests/runtime.test.js
+npm run check
+```
+
+官方 `wcc` 22 文件、`wcsc` 24 文件均 exit 0，15 页面。变更只涉及详情页弹层事件与首页重命名参数，未修改样式、清单模型或持久化格式。
+
+未执行：微信开发者工具实际点击、截图与真机键盘验收。共享三槽池的 1、2 号槽登录态过期，`/v2/auto` 返回 `Login is required`（run `d404040ef4d245f6be4e540ada4fd275`、`e2067a5811c44220966214042da48ea1`）；3 号槽未占用。需用户重新扫码登录开发者工具后，补做“重命名弹窗显示原名”“备注打开中点击遮罩不退出”“键盘弹起后点击遮罩只收键盘”“取消/保存关闭”以及 iOS/Android 真机键盘验收。`tests/note-sheet-layout.cjs` 因未安装 `playwright` 未执行。UI 门禁未满足，PR 保持草稿。
