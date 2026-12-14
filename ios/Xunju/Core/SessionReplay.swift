@@ -43,6 +43,8 @@ struct ReplayProject: Decodable {
 final class ReplaySession {
     private let makeConfiguration: () -> PostHogConfig?
     private var sdk: PostHogSDK?
+    private var offeredSharing = false
+    var showsFirstHousePrompt = false
 
     init(makeConfiguration: @escaping () -> PostHogConfig? = { NativeConfiguration.current.replay?.configuration() }) {
         self.makeConfiguration = makeConfiguration
@@ -52,8 +54,19 @@ final class ReplaySession {
     var enabled: Bool { sdk != nil }
     var recording: Bool { sdk?.isSessionReplayActive() == true }
 
+    // Only call with the ID returned by a successful add. The persisted first
+    // ID excludes seeded examples and survives archiving or deleting a house.
+    func didCreateHouse(_ id: String, in store: NativeStore) {
+        guard !offeredSharing, !id.isEmpty, id == store.state["xiaoda"]["firstHouseId"].string,
+              store.activeHouses.contains(where: { $0.id == id }),
+              makeConfiguration() != nil else { return }
+        offeredSharing = true
+        showsFirstHousePrompt = true
+    }
+
     func consent(isForeground: Bool) {
         guard isForeground, sdk == nil, let config = makeConfiguration() else { return }
+        offeredSharing = true
         let instance = PostHogSDK.with(config)
         sdk = instance
         instance.capture("session_replay_enabled")

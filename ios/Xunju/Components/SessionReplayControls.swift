@@ -32,6 +32,25 @@ struct SessionReplaySettingsRow: View {
     }
 }
 
+struct FirstHouseReplayPrompt: ViewModifier {
+    @Bindable var session: ReplaySession
+    @Environment(\.regionalLanguage) private var language
+    @Environment(\.scenePhase) private var phase
+
+    func body(content: Content) -> some View {
+        let english = language == .english
+        content.alert(english ? "Allow sharing usage data?" : "允许分享使用数据吗？",
+                      isPresented: $session.showsFirstHousePrompt) {
+            Button(english ? "Don’t Allow" : "不允许", role: .cancel) {}
+            Button(english ? "Allow" : "允许") { session.consent(isForeground: phase == .active) }
+        } message: {
+            Text(english
+                 ? "We send screenshots with text and images masked, touch locations and an anonymous ID to PostHog to replay this session and improve the app. Sharing stops when you leave the app."
+                 : "应用会向 PostHog 发送遮挡文字和图片后的截图、触摸位置及匿名标识，用于回放本次操作、改进体验。切到后台即停止。")
+        }
+    }
+}
+
 struct ReplayLifecycle: ViewModifier {
     let session: ReplaySession
     @Environment(\.scenePhase) private var phase

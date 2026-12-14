@@ -60,9 +60,22 @@ struct SessionReplayReviewHost: View {
     @State private var selected = false
     private let english = ProcessInfo.processInfo.arguments.contains("--replay-english")
     private let example = ProcessInfo.processInfo.arguments.contains("--replay-example")
+    private let creation = ProcessInfo.processInfo.arguments.contains("--replay-creation")
 
     var body: some View {
         let session = probe.session
+        Group {
+            if creation {
+                ReplayCreationReview(session: session)
+            } else {
+                settings(session)
+            }
+        }
+        .modifier(ReplayLifecycle(session: session))
+        .environment(\.regionalLanguage, english ? .english : .chinese)
+    }
+
+    private func settings(_ session: ReplaySession) -> some View {
         ScrollView {
             VStack(spacing: 16) {
                 XJCard(verticalPadding: 4) {
@@ -93,13 +106,64 @@ struct SessionReplayReviewHost: View {
         }
         .background(XJTheme.background)
         .miniNavigation(AppCopy.text("我的", language: english ? .english : .chinese), showsBack: false)
-        .modifier(ReplayLifecycle(session: session))
-        .environment(\.regionalLanguage, english ? .english : .chinese)
         .overlay {
             if probe.preview, let image = probe.image {
                 Image(uiImage: image).resizable().ignoresSafeArea()
                     .accessibilityIdentifier("replay.review.frame")
             }
+        }
+    }
+}
+
+/// Exercise the normal naming form and local save in a disposable directory.
+private struct ReplayCreationReview: View {
+    let session: ReplaySession
+    @Environment(\.regionalLanguage) private var language
+    @State private var store: NativeStore?
+    @State private var tab = "房源"
+    @State private var adding = false
+    @State private var createdID: String?
+    @State private var error = ""
+
+    var body: some View {
+        Group {
+            if let store {
+                if tab == "房源" {
+                    MPHomeSurface(houses: store.activeHouses.map { MPHouseItem(id: $0.id, card: $0.card) },
+                                  add: { adding = true }, open: { _ in }, manage: { _ in })
+                        .miniNavigation(AppCopy.text("我的房源"), showsBack: false)
+                        .fullScreenCover(isPresented: $adding, onDismiss: {
+                            if let createdID { session.didCreateHouse(createdID, in: store) }
+                            createdID = nil
+                        }) {
+                            NavigationStack {
+                                NewHouseSurface(name: AppCopy.text("第\(store.nextHouseNumber)套")) { name in
+                                    createdID = try store.add(name)
+                                }
+                            }
+                        }
+                } else {
+                    ScrollView {
+                        XJCard(verticalPadding: 4) { SessionReplaySettingsRow(session: session) }.padding(16)
+                    }.miniNavigation(AppCopy.text("我的"), showsBack: false)
+                }
+            } else { Text(error) }
+        }
+        .background(XJTheme.background)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            XJTabBar(selection: $tab, items: [("房源", "home"), ("我的", "settings")])
+        }
+        .modifier(FirstHouseReplayPrompt(session: session))
+        .task {
+            guard store == nil else { return }
+            AppLanguage.shared.value = language
+            let args = ProcessInfo.processInfo.arguments
+            let id = args.firstIndex(of: "--replay-creation").flatMap { index in
+                args.indices.contains(index + 1) ? UUID(uuidString: args[index + 1]) : nil
+            } ?? UUID()
+            let directory = FileManager.default.temporaryDirectory.appending(path: "ReplayReview/\(id.uuidString)")
+            do { store = try NativeStore(directory: directory, freeLimit: 2) }
+            catch { self.error = error.localizedDescription }
         }
     }
 }

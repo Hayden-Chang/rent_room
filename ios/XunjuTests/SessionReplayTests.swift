@@ -52,9 +52,40 @@ final class SessionReplayTests: XCTestCase {
         XCTAssertFalse(session.recording)
     }
 
+    func testFirstRealCreationOffersSharingOnceWithoutStartingSDK() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try NativeStore(directory: directory, freeLimit: 2, firstVisit: true)
+        let project = ReplayProject(projectToken: "phc_test", host: "https://replay.invalid")
+        let session = ReplaySession { project.configuration() }
+        XCTAssertEqual(store.houses.count, 2)
+        for example in store.houses { session.didCreateHouse(example.id, in: store) }
+        XCTAssertFalse(session.showsFirstHousePrompt)
+
+        let first = try store.add("首套自建房源")
+        let unconfigured = ReplaySession { nil }
+        unconfigured.didCreateHouse(first, in: store)
+        XCTAssertFalse(unconfigured.showsFirstHousePrompt)
+        session.didCreateHouse(first, in: store)
+        XCTAssertTrue(session.showsFirstHousePrompt)
+        XCTAssertFalse(session.enabled)
+        XCTAssertFalse(session.recording)
+        session.showsFirstHousePrompt = false
+        session.didCreateHouse(first, in: store)
+        XCTAssertFalse(session.showsFirstHousePrompt)
+
+        try store.archive(first, archived: true)
+        try store.call("remove", ["id": .string(first)])
+        let restored = try NativeStore(directory: directory, freeLimit: 2)
+        let nextSession = ReplaySession { project.configuration() }
+        nextSession.didCreateHouse(try restored.add("再次新建"), in: restored)
+        XCTAssertFalse(nextSession.showsFirstHousePrompt)
+    }
+
     #if DEBUG
     func testReviewRequiresExplicitReplayRoute() {
         XCTAssertNil(ReviewSurface.parse(["--replay-example"]))
+        XCTAssertNil(ReviewSurface.parse(["--replay-creation", UUID().uuidString]))
         XCTAssertNil(ReviewSurface.parse(["--component-review", "replay"]))
         XCTAssertEqual(ReviewSurface.parse(["--component-review", "session-replay"]), .sessionReplay)
     }
