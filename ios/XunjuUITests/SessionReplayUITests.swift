@@ -98,6 +98,7 @@ final class SessionReplayUITests: XCTestCase {
         let app = launchForFirstVisit()
         let alert = app.alerts["允许分享使用数据吗？"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        XCTAssertTrue(alert.staticTexts["共享其他非个人数据以改进应用。随时在“设置”中将其关闭。"].exists)
         XCTAssertTrue(alert.buttons["不允许"].exists)
         capture("replay-09-launch", app)
         alert.buttons["允许"].tap()

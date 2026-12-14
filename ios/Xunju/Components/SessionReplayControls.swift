@@ -50,7 +50,7 @@ struct ReplayLaunchPrompt: ViewModifier {
         } message: {
             Text(english
                  ? "We send screenshots with text and images masked, touch locations and an anonymous ID to PostHog to replay this session and improve the app. Sharing stops when you leave the app."
-                 : "应用会向 PostHog 发送遮挡文字和图片后的截图、触摸位置及匿名标识，用于回放本次操作、改进体验。切到后台即停止。")
+                 : "共享其他非个人数据以改进应用。随时在“设置”中将其关闭。")
         }
     }
 }
