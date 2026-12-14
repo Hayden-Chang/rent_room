@@ -11,6 +11,7 @@ import XCTest
     var outstanding: [CapacityTransaction] = [] // Full Apple history, including finished entries.
     var finished: [String] = []
     var syncs = 0, purchases = 0
+    var displayPrice = "$1.99"
     var receive: (@MainActor (CapacityTransaction) async -> Void)?
     let accountToken = UUID()
     var transaction: CapacityTransaction { purchaseRecord(.year) }
@@ -25,7 +26,7 @@ import XCTest
     func stopObserving() { receive = nil }
     func products(for ids: [String]) throws -> [CapacityProduct] {
         if productFails { throw CoreFailure(message: "商品暂不可用") }
-        return ids.map { CapacityProduct(id: $0, displayPrice: "$1.99") }
+        return ids.map { CapacityProduct(id: $0, displayPrice: displayPrice) }
     }
     func purchase(_ product: CapacityProduct, accountToken: UUID) throws -> CapacityPurchaseResult {
         purchases += 1
@@ -52,6 +53,27 @@ import XCTest
         addTeardownBlock { try? FileManager.default.removeItem(at: root) }
         let keychain = VolatileSessionStorage(), storefront = CapacityTestStorefront()
         return (try AppWorkspace(root: root, keychain: keychain, storefront: storefront), storefront, keychain)
+    }
+    func testChangedOrMissingPlatformPriceRequiresNewConfirmation() async throws {
+        let (workspace, storefront, _) = try fixture()
+        let billing = try XCTUnwrap(workspace.billing)
+        await billing.load()
+        XCTAssertEqual(billing.products[.year]?.displayPrice, "$1.99")
+        storefront.displayPrice = "€8,49"
+        await billing.purchase(.year)
+        XCTAssertEqual(storefront.purchases, 0)
+        XCTAssertEqual(billing.products[.year]?.displayPrice, "€8,49")
+        XCTAssertFalse(billing.error.isEmpty)
+        storefront.productFails = true
+        await billing.purchase(.year)
+        XCTAssertEqual(storefront.purchases, 0)
+        XCTAssertTrue(billing.products.isEmpty)
+        XCTAssertFalse(workspace.membershipStatus.unlimited)
+        storefront.productFails = false
+        await billing.load()
+        await billing.purchase(.year)
+        XCTAssertEqual(storefront.purchases, 1)
+        XCTAssertTrue(workspace.membershipStatus.unlimited)
     }
     func testAllMembershipPlansGrantUnlimitedOnlyAfterMatchingPurchase() async throws {
         for plan in MembershipPlan.allCases {

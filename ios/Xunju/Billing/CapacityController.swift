@@ -66,15 +66,20 @@ import Observation
         defer { activity = pending ? .pending : .idle }
         do {
             let identity = try await reconcile(synchronize: false)
-            let offers = try? await storefront.products(for: MembershipPlan.allCases.map(\.productID))
-            guard current(identity) else { throw CancellationError() }
-            var loaded: [MembershipPlan: CapacityProduct] = [:]
-            for product in offers ?? [] {
-                if let plan = MembershipPlan(productID: product.id) { loaded[plan] = product }
-            }
-            products = loaded
-            if loaded.isEmpty, workspace?.membershipStatus.unlimited != true { error = "会员方案暂不可用，请稍后重试" }
+            try await refreshProducts(identity)
+            if products.isEmpty, workspace?.membershipStatus.unlimited != true { error = "会员方案暂不可用，请稍后重试" }
         } catch is CancellationError {} catch { products = [:]; self.error = error.localizedDescription }
+    }
+    private func refreshProducts(_ identity: PurchaseIdentity) async throws {
+        let epoch = identityEpoch
+        let offers = try? await storefront.products(for: MembershipPlan.allCases.map(\.productID))
+        guard epoch == identityEpoch, current(identity) else { throw CancellationError() }
+        try Task.checkCancellation()
+        var loaded: [MembershipPlan: CapacityProduct] = [:]
+        for product in offers ?? [] where !product.displayPrice.isEmpty {
+            if let plan = MembershipPlan(productID: product.id) { loaded[plan] = product }
+        }
+        products = loaded
     }
     func purchase(_ plan: MembershipPlan = .year) async {
         guard !activity.busy, !pending, let product = products[plan], let buyer = identity,
@@ -85,8 +90,18 @@ import Observation
             let identity = try await reconcile(synchronize: false)
             guard buyer.account == identity.account, products[plan]?.id == product.id,
                   workspace?.membershipStatus.unlimited != true else { return }
+            try await refreshProducts(identity)
+            guard !pending, workspace?.membershipStatus.unlimited != true else { return }
+            guard let currentProduct = products[plan] else {
+                error = "会员方案暂不可用，请稍后重试"
+                return
+            }
+            guard currentProduct.displayPrice == product.displayPrice else {
+                error = "价格已更新，请确认后重新购买"
+                return
+            }
             let started = Date().timeIntervalSince1970
-            switch try await storefront.purchase(product, accountToken: identity.accountToken) {
+            switch try await storefront.purchase(currentProduct, accountToken: identity.accountToken) {
             case .cancelled: break
             case .pending:
                 if current(identity) {

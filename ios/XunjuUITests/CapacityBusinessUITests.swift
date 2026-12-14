@@ -86,6 +86,17 @@ import XCTest
         reopened.buttons["membership.restore"].tap(); idle(reopened); waitUnlimited(reopened)
         capture("97-capacity-relaunch-restore-idempotent", reopened)
     }
+    func testMembershipPlatformOffersAndSelection() {
+        let app = launch(UUID().uuidString, mode: "success")
+        idle(app); waitCredits(2, app)
+        let buy = app.buttons["membership.purchase"]
+        for (plan, label) in [("week", "订阅周会员 · ¥6/周"), ("year", "订阅年会员 · ¥24/年"), ("lifetime", "永久买断 · ¥48")] {
+            app.buttons["membership." + plan].tap()
+            XCTAssertEqual(buy.label, label)
+            XCTAssertTrue(buy.isEnabled)
+            capture("membership-" + plan, app)
+        }
+    }
     func testMembershipEntryAndRestoredLegacyAndExpiredStates() {
         for mode in ["success", "legacy", "expired"] {
             let app = launch(UUID().uuidString, mode: mode)
