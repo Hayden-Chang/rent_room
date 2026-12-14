@@ -17,4 +17,9 @@ export function membershipInfo(credits){
   return {unlimited:credits.unlimited===true,membership:member};
 }
 
+export function scheduleMembershipExpiry(membership,refresh){
+  if(!membership?.expiresAt)return;
+  return setTimeout(refresh,Math.min(2147483647,Math.max(1,membership.expiresAt*1000-Date.now())));
+}
+
 export const canCreate=balance=>balance.unlimited||balance.remaining>0;

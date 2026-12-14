@@ -1,4 +1,5 @@
 import XCTest
+import StoreKit
 import StoreKitTest
 @testable import Xunju
 
@@ -17,6 +18,27 @@ import StoreKitTest
         XCTAssertTrue(names.values.contains(try XCTUnwrap(Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String)))
         for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSLocationWhenInUseUsageDescription"] {
             XCTAssertFalse((Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").isEmpty)
+        }
+    }
+    func testLocalStoreKitMembershipProductsAndTransactions() async throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Capacity", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: file)
+        session.disableDialogs = true
+        defer { session.clearTransactions() }
+        let storefront = NativeStorefront()
+        for plan in MembershipPlan.allCases {
+            session.clearTransactions()
+            let product = try await storefront.product(plan.productID)
+            XCTAssertFalse(product.displayPrice.isEmpty)
+            let token = UUID()
+            let purchase = try await session.buyProduct(identifier: product.id, options: [.appAccountToken(token)])
+            let history = try await storefront.transactions(synchronize: false)
+            let record = try XCTUnwrap(history.first { $0.id == String(purchase.id) })
+            XCTAssertEqual(record.environment, "Xcode")
+            XCTAssertEqual(record.productID, plan.productID)
+            XCTAssertEqual(record.accountToken, token)
+            XCTAssertEqual(record.expirationDate == nil, plan == .lifetime)
+            await storefront.finish(record)
         }
     }
     func testRealStoreKitConsumableUsesAccountTokenAndStaysUnfinishedUntilAcknowledged() async throws {

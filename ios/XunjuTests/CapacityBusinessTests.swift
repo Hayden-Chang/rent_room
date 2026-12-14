@@ -210,6 +210,20 @@ import XCTest
         XCTAssertTrue(workspace.billing.error.isEmpty)
         XCTAssertEqual(workspace.store.records.directory, directory); XCTAssertEqual(workspace.store.house(id)["name"].string, "本机记录")
     }
+    func testInvalidatedForegroundRefreshCannotGrantOrFinish() async throws {
+        let (workspace, storefront, _) = try fixture()
+        storefront.outstanding = [storefront.purchaseRecord(.lifetime)]
+        let started = expectation(description: "foreground history in flight")
+        storefront.historyStarted = { started.fulfill() }
+        let refresh = Task { await workspace.billing.refreshMembership() }
+        await fulfillment(of: [started], timeout: 3)
+        workspace.billing.identityChanged()
+        storefront.historyStarted = nil
+        storefront.historyGate?.resume()
+        await refresh.value
+        XCTAssertEqual(workspace.membershipStatus, .free(2))
+        XCTAssertTrue(storefront.finished.isEmpty)
+    }
     func testInvalidatedIdentityDuringHistoryCannotGrantOrFinish() async throws {
         let (workspace, storefront, _) = try fixture()
         await workspace.billing.load()

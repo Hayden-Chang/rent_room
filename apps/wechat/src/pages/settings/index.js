@@ -1,8 +1,30 @@
+import {scheduleMembershipExpiry} from '../../lib/membership.js';
 import {withAppShare} from '../../lib/share.js';
 import {protectedPage} from '../../lib/auth-page.js';
 import {service,attempt,watch,unwatch,confirm,notify} from '../../lib/ui.js';
 import {version} from '../../../package.json';
-Page(withAppShare(protectedPage({data:{authenticated:false,loginBusy:false,loginError:'',profile:{nickname:'',avatarUrl:''},remaining:0,unlimited:false,settings:{},archived:0,saveError:'',recoveryBlocked:false,version},onLoad(){this.profileService=service();watch(this);this.unwatchCapacity=this.profileService.store.subscribe(()=>{if(this.accountUnloaded||this.profileService!==getApp().service)return;const {remaining,unlimited=false}=this.profileService.store.capacity();if(remaining!==this.data.remaining||unlimited!==this.data.unlimited)this.setData({remaining,unlimited});});},onShow(){this.refresh();},onUnload(){this.pendingNickname=null;this.unwatchCapacity?.();unwatch(this);},refresh(){const s=service().store.get();this.setData({authenticated:getApp().auth.isAuthenticated(),profile:service().profile.read(),remaining:service().store.capacity().remaining,unlimited:!!service().store.capacity().unlimited,settings:{...s.settings,onboarding:s.xiaoda.enabled},archived:s.houses.filter(h=>h.archived).length,recoveryBlocked:service().store.status().blocked,version:wx.getAccountInfoSync?.()?.miniProgram?.version||version});},
+Page(withAppShare(protectedPage({data:{authenticated:false,loginBusy:false,loginError:'',profile:{nickname:'',avatarUrl:''},remaining:0,unlimited:false,settings:{},archived:0,saveError:'',recoveryBlocked:false,version},onLoad(){
+  this.profileService=service();
+  watch(this);
+  this.unwatchCapacity=this.profileService.store.subscribe(()=>this.refreshBalance());
+ },
+ onShow(){this.visible=true;this.refresh();},
+ onHide(){this.visible=false;clearTimeout(this.expiryTimer);},
+ onUnload(){this.visible=false;clearTimeout(this.expiryTimer);this.pendingNickname=null;this.unwatchCapacity?.();unwatch(this);},
+ refreshBalance(){
+  if(!this.visible||this.accountUnloaded||this.profileService!==getApp().service)return;
+  const {remaining,unlimited=false,membership}=this.profileService.store.capacity();
+  clearTimeout(this.expiryTimer);
+  this.expiryTimer=scheduleMembershipExpiry(membership,()=>this.refreshBalance());
+  if(remaining!==this.data.remaining||unlimited!==this.data.unlimited)this.setData({remaining,unlimited});
+ },
+ refresh(){
+  const state=service().store.get();
+  this.refreshBalance();
+  this.setData({authenticated:getApp().auth.isAuthenticated(),profile:service().profile.read(),
+   settings:{...state.settings,onboarding:state.xiaoda.enabled},archived:state.houses.filter(house=>house.archived).length,
+   recoveryBlocked:service().store.status().blocked,version:wx.getAccountInfoSync?.()?.miniProgram?.version||version});
+ },
  async login(){if(this.data.loginBusy)return;this.setData({loginBusy:true,loginError:''});try{if(await getApp().auth.login())wx.reLaunch({url:'/pages/home/index'});else this.setData({loginError:getApp().auth.snapshot().error});}finally{this.setData({loginBusy:false});}},
  chooseAvatar(e){if(!getApp().auth.isAuthenticated()||this.accountUnloaded||this.profileService!==service()||!e.detail.avatarUrl)return;return attempt(()=>{service().profile.saveAvatar(e.detail.avatarUrl);this.refresh();});},
  nicknameChanged(e){

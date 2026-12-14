@@ -1,4 +1,4 @@
-import {plans,canCreate} from '../../lib/membership.js';
+import {plans,canCreate,scheduleMembershipExpiry} from '../../lib/membership.js';
 import {paymentCancelled} from '../../lib/payment-diagnostics.js';
 import {withAppShare} from '../../lib/share.js';
 import {protectedPage} from '../../lib/auth-page.js';
@@ -18,7 +18,7 @@ Page(withAppShare(protectedPage({
   const expires=info.membership?.expiresAt*1000,expiry=expires?new Date(expires):null;
   const pad=value=>String(value).padStart(2,'0');
   clearTimeout(this.expiryTimer);
-  if(expiry)this.expiryTimer=setTimeout(()=>{if(!this.accountUnloaded&&platform===getApp().service)this.refresh();},Math.min(2147483647,Math.max(1,expires-Date.now())));
+  this.expiryTimer=scheduleMembershipExpiry(info.membership,()=>{if(!this.accountUnloaded&&platform===getApp().service)this.refresh();});
   this.setData({...info,authenticated:getApp().auth.isAuthenticated(),configured,pending,intent,fromCreation:intent?.kind==='create',
     expiry:expiry?expiry.getFullYear()+'年'+(expiry.getMonth()+1)+'月'+expiry.getDate()+'日 '+pad(expiry.getHours())+':'+pad(expiry.getMinutes()):''});
  },
@@ -35,7 +35,7 @@ Page(withAppShare(protectedPage({
   }catch(error){notify(error);}finally{if(!this.accountUnloaded)this.setData({busy:false});}},
  async purchase(){if(this.data.busy)return;if(!getApp().auth.isAuthenticated())return this.loginForCapacity();const platform=service();this.setData({busy:true,error:''});
   try{await platform.billing.purchase(this.data.selected);if(this.accountUnloaded||platform!==getApp().service)return;this.refresh();if(!this.data.pending)this.resume();}
-  catch(error){if(!paymentCancelled(error))this.setData({error:/确认|退款|未开放|版本|不支持|登录|已更新|已开通/.test(error.message||'')?error.message:(platform.billing.snapshot().pending?'支付结果尚未确认，请刷新点数查询；已扣款或等待苹果确认时请勿重新购买':'支付未完成，可以重新购买。')});}
+  catch(error){if(!paymentCancelled(error))this.setData({error:/确认|退款|未开放|版本|不支持|登录|已更新|已开通/.test(error.message||'')?error.message:(platform.billing.snapshot().pending?'支付结果尚未确认，请刷新会员状态；已扣款或等待苹果确认时请勿重新购买':'支付未完成，可以重新购买。')});}
   finally{if(!this.accountUnloaded&&platform===getApp().service){this.refresh();this.setData({busy:false});}}},
  resume(){if(this.resuming||!this.data.intent||!canCreate(this.data))return;this.resuming=true;try{
    continueHouseAction({replace:true});

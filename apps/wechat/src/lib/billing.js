@@ -105,14 +105,14 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       if(rulesTask)await rulesTask;
       if(!supported())throw Error('当前微信版本暂不支持购买，请更新微信后重试');
       const product=await catalog();
-      if(product.creditVersion!==1)throw Error('房源点数服务暂未就绪，请稍后再试');
+      if(product.creditVersion!==1)throw Error('会员服务暂未就绪，请稍后再试');
       if(!product.available)throw Error('会员暂未开放购买，请稍后再试');
       if(platform()==='ios'&&!product.iosAvailable)throw Error('当前暂不支持在 iPhone 上购买，请稍后再试');
       if(!matchesCatalog(product,selected))throw Error('会员方案已更新，请刷新后重试');
       const old=await orderState();
       if(old?.status==='paid')return snapshot();
       if(cached.pending&&old&&['pending','unpaid'].includes(old.status)){
-        const unresolved=()=>Error('上一笔支付尚未确认，请刷新点数查询；已扣款或等待苹果确认时请勿重新购买');
+        const unresolved=()=>Error('上一笔支付尚未确认，请刷新会员状态；已扣款或等待苹果确认时请勿重新购买');
         if(old.status!=='unpaid'||!await confirmRetry())throw unresolved();
         // Recheck after the user reviews their bill; a delayed payment wins over retry.
         const latest=await orderState();
@@ -145,7 +145,7 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
         if(n<3&&!failure)await wait(600);
       }
       if(failure)throw failure;
-      throw Error('支付结果正在确认，请点击刷新点数查询，避免重复付款');
+      throw Error('支付结果正在确认，请点击刷新会员状态，避免重复付款');
     }finally{busy=false;}
   }
   let creditTask=Promise.resolve();
