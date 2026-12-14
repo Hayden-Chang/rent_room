@@ -15,6 +15,9 @@ import XCTest
         let groupIDs = Set(topics.flatMap { $0["path"].array.map(\.id) })
         var folds = Dictionary(uniqueKeysWithValues: (categories.union(groupIDs)).map { ($0, true) })
         let before = store.state
+        // The persisted credit transaction marker may be absent from the live store.
+        let persistedBefore = try NativeStore(directory: store.records.directory).state
+        XCTAssertEqual(persistedBefore.removing("_creditsCommit"), before.removing("_creditsCommit"))
         let expanded = try store.form(id, folds: folds)
         XCTAssertEqual(expanded.count, 13)
         var groups = 0, deepRows = 0
@@ -45,7 +48,7 @@ import XCTest
         // Imported/custom templates may be deeper than today's canonical tree.
         XCTAssertEqual(ChecklistPresentation.indent(.object(["depth": .number(4)])), 24)
         XCTAssertEqual(store.state, before)
-        XCTAssertEqual(try NativeStore(directory: store.records.directory).state, before)
+        XCTAssertEqual(try NativeStore(directory: store.records.directory).state, persistedBefore)
     }
 
     func testSharedChoiceAdapterPreservesMultipleOtherAndFlagAcrossRelaunch() throws {
