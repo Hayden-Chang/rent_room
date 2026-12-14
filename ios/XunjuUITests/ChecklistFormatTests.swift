@@ -37,7 +37,7 @@ import XCTest
         if old != "搜索检查项、结果或备注" { input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
         input.typeText(text); app.buttons["checklist.keyboard.done"].tap()
     }
-    func testCategoryRowExcludesProgressAndCount() {
+    func testCategoryRowIncludesProgressAndCount() {
         let app = XCUIApplication()
         app.launchArguments = ["--business-test", UUID().uuidString, "--returning-business-fixture",
                                "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
@@ -61,16 +61,21 @@ import XCTest
             row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
                 .withOffset(CGVector(dx: -distance, dy: y)).tap()
         }
-        tapFromRight(88)
         XCTAssertEqual(title.value as? String, "已折叠")
+        tapFromRight(88)
+        XCTAssertEqual(title.value as? String, "已展开")
+        capture("progress-expanded", app)
         tapFromRight(36)
+        XCTAssertEqual(title.value as? String, "已折叠")
+        capture("count-collapsed", app)
+        tapFromRight(36)
+        XCTAssertEqual(title.value as? String, "已展开")
+        tapFromRight(88)
         XCTAssertEqual(title.value as? String, "已折叠")
         tapFromRight(88, y: -18)
         XCTAssertEqual(title.value as? String, "已展开")
-        capture("category-expanded", app)
         tapFromRight(36, y: 18)
         XCTAssertEqual(title.value as? String, "已折叠")
-        capture("category-collapsed", app)
         tapFromRight(5)
         XCTAssertEqual(title.value as? String, "已展开")
         tapFromRight(row.frame.width - 5)

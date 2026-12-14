@@ -127,8 +127,6 @@ struct MPFieldRow: View {
     private var offset: CGFloat { readonly ? 0 : coordinator.offset(item.id) }
     private var problemInk: Color { state.flagged ? XJTheme.danger : XJTheme.ink }
     var headingInset: CGFloat = 0
-    @State private var progressFrame = CGRect.zero
-    @State private var countFrame = CGRect.zero
     private var categoryPadding: CGFloat { item.kind == .category ? (item.inline ? 2 : 4) : 0 }
 
     private func toggleHeading() {
@@ -168,11 +166,7 @@ struct MPFieldRow: View {
                     .padding(.horizontal, headingInset)
                     .padding(.vertical, categoryPadding)
                     .contentShape(Rectangle())
-                    .coordinateSpace(name: item.id)
-                    .gesture(SpatialTapGesture().onEnded { tap in
-                        guard !progressFrame.contains(tap.location), !countFrame.contains(tap.location) else { return }
-                        toggleHeading()
-                    }, isEnabled: item.kind == .category && item.collapsible)
+                    .gesture(TapGesture().onEnded { toggleHeading() }, isEnabled: item.kind == .category && item.collapsible)
             }.clipped().contentShape(Rectangle())
             if !item.inline && !item.heading { answer.padding(.top, 6).allowsHitTesting(offset == 0) }
             if !item.description.isEmpty {
@@ -262,9 +256,7 @@ struct MPFieldRow: View {
                                 Capsule().fill(progress == 1 ? Color(red: 22/255, green: 163/255, blue: 74/255) : XJTheme.primary)
                                     .frame(width: geometry.size.width * max(0, min(1, progress)))
                             }.frame(width: 48, height: 4)
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(item.id)) } action: { progressFrame = $0 }
                             AppText(item.stats).monospacedDigit().foregroundStyle(XJTheme.muted).frame(minWidth: 40, alignment: .trailing)
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(item.id)) } action: { countFrame = $0 }
                         }.font(.system(size: 12)).accessibilityElement(children: .combine)
                     } else { AppText(item.stats).font(.system(size: 12)).foregroundStyle(XJTheme.muted).fixedSize() }
                 }
