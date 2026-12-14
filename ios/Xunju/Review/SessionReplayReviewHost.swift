@@ -24,7 +24,7 @@ private final class LocalReplayTransport: URLProtocol, @unchecked Sendable {
 @MainActor @Observable
 private final class LocalReplayProbe {
     var image: UIImage?
-    var touched = false
+    var touch: CGPoint?
     var preview = false
 
     @ObservationIgnored lazy var session = ReplaySession { [weak self] in
@@ -36,8 +36,11 @@ private final class LocalReplayProbe {
             guard event.event == "$snapshot", let records = event.properties["$snapshot_data"] as? [[String: Any]] else { return nil }
             for record in records {
                 guard let payload = record["data"] as? [String: Any] else { continue }
-                if payload["pointerType"] as? Int == 2 {
-                    Task { @MainActor [weak self] in self?.touched = true }
+                if payload["pointerType"] as? Int == 2,
+                   let x = payload["x"] as? Int, let y = payload["y"] as? Int {
+                    Task { @MainActor [weak self] in
+                        if self?.image != nil { self?.touch = CGPoint(x: x, y: y) }
+                    }
                 }
                 guard let frames = payload["wireframes"] as? [[String: Any]],
                       let encoded = frames.first?["base64"] as? String,
@@ -73,12 +76,16 @@ struct SessionReplayReviewHost: View {
                             Text("模拟备注 123456")
                         }.frame(maxWidth: .infinity).postHogMask()
                     }
-                    if probe.image != nil && session.enabled {
+                    if session.enabled {
+                        // Keep the target in the first frame. Only enable it after the SDK is ready.
+                        let ready = probe.image != nil && session.recording
                         Button(selected ? "已选示例" : "选择示例") { selected.toggle() }
-                            .buttonStyle(XJButtonStyle()).accessibilityIdentifier("replay.review.tap")
-                        if probe.touched && selected {
+                            .buttonStyle(XJButtonStyle()).disabled(!ready)
+                            .accessibilityIdentifier(ready ? "replay.review.tap" : "replay.review.waiting")
+                        if let touch = probe.touch, selected {
                             Button("查看本地回放帧") { session.stop(); probe.preview = true }
                                 .accessibilityIdentifier("replay.review.preview")
+                                .accessibilityValue("\(Int(touch.x)),\(Int(touch.y))")
                         }
                     }
                 }

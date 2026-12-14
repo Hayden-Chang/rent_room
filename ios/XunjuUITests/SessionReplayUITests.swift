@@ -89,17 +89,23 @@ final class SessionReplayUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["replay.indicator"].exists)
     }
 
-    func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() {
+    func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() throws {
         let app = launch("--replay-example")
         showConsent(app)
         accept(app)
         let sample = app.buttons["replay.review.tap"]
-        XCTAssertTrue(sample.waitForExistence(timeout: 10), "No encoded replay screenshot received")
+        XCTAssertTrue(sample.waitForExistence(timeout: 10), "Expected both a replay frame and an active SDK")
+        XCTAssertTrue(sample.isHittable)
         assertNoRecordingBadge(app)
         capture("replay-07-synthetic", app)
+        let target = sample.frame
         sample.tap()
+        XCTAssertEqual(sample.label, "已选示例")
         let preview = app.buttons["replay.review.preview"]
         XCTAssertTrue(preview.waitForExistence(timeout: 8), "No replay touch record received")
+        let position = try XCTUnwrap(preview.value as? String).split(separator: ",").compactMap { Int($0) }
+        XCTAssertEqual(position.count, 2)
+        XCTAssertTrue(target.contains(CGPoint(x: position[0], y: position[1])), "Replay touch missed the sample button")
         preview.tap()
         XCTAssertTrue(app.images["replay.review.frame"].waitForExistence(timeout: 4))
         capture("replay-08-sdk-frame", app)
