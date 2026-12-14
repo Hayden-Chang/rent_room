@@ -1,37 +1,12 @@
 import SwiftUI
 
-enum MembershipPlan: String, CaseIterable, Codable, Sendable {
-    case week, year, lifetime
-
-    var productID: String { "com.keeline.xunju.ios.membership." + rawValue }
-
-    init?(productID: String) {
-        guard let plan = Self.allCases.first(where: { $0.productID == productID }) else { return nil }
-        self = plan
-    }
-
+private extension MembershipPlan {
     func name(english: Bool) -> String {
         switch self {
         case .week: english ? "Weekly" : "周会员"
         case .year: english ? "Yearly" : "年会员"
         case .lifetime: english ? "Lifetime" : "永久买断"
         }
-    }
-}
-
-enum MembershipStatus: Equatable, Codable, Sendable {
-    case free(Int), expired, active(MembershipPlan, Date), lifetime(legacy: Bool)
-
-    var unlimited: Bool {
-        switch self {
-        case .active, .lifetime: true
-        case .free, .expired: false
-        }
-    }
-
-    func current(at date: Date = Date()) -> Self {
-        if case .active(_, let end) = self, end <= date { return .expired }
-        return self
     }
 }
 

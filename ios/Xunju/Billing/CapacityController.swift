@@ -44,15 +44,18 @@ import Observation
     func stop() { storefront.stopObserving() }
     func refreshMembership() async {
         guard !activity.busy else { return }
+        let epoch = identityEpoch
         do {
             let transactions = try await storefront.transactions(synchronize: false)
-            guard !activity.busy, !transactions.isEmpty || workspace?.purchaseBalance != nil else { return }
+            guard epoch == identityEpoch, !activity.busy,
+                  transactions.contains(where: { PurchaseLedger.recognizes($0.productID) }) || workspace?.purchaseBalance != nil else { return }
             let value = try await prepare()
             guard !activity.busy, current(value), let workspace else { return }
             try workspace.recordPurchases(transactions, identity: value)
             for transaction in transactions where matches(transaction, value) {
                 try await acknowledge(transaction, identity: value)
             }
+            guard epoch == identityEpoch, current(value), !activity.busy else { return }
             pending = awaitingApproval
             activity = pending ? .pending : .idle
         } catch { return }
@@ -63,12 +66,11 @@ import Observation
         defer { activity = pending ? .pending : .idle }
         do {
             let identity = try await reconcile(synchronize: false)
+            let offers = try? await storefront.products(for: MembershipPlan.allCases.map(\.productID))
+            guard current(identity) else { throw CancellationError() }
             var loaded: [MembershipPlan: CapacityProduct] = [:]
-            for plan in MembershipPlan.allCases {
-                if let product = try? await storefront.product(plan.productID), product.id == plan.productID {
-                    loaded[plan] = product
-                }
-                guard current(identity) else { throw CancellationError() }
+            for product in offers ?? [] {
+                if let plan = MembershipPlan(productID: product.id) { loaded[plan] = product }
             }
             products = loaded
             if loaded.isEmpty, workspace?.membershipStatus.unlimited != true { error = "会员方案暂不可用，请稍后重试" }
@@ -125,11 +127,11 @@ import Observation
         return value
     }
     @discardableResult private func reconcile(synchronize: Bool) async throws -> PurchaseIdentity {
-        let value = try await prepare()
+        let value = try await prepare(refresh: synchronize)
         let revision = workspace?.purchaseRevision ?? 0
         let transactions = try await storefront.transactions(synchronize: synchronize)
         guard current(value) else { throw CancellationError() }
-        let confirmed = try await prepare(refresh: synchronize)
+        let confirmed = try await prepare()
         guard current(value), confirmed.account == value.account, let workspace else { throw CancellationError() }
         try workspace.recordPurchases(transactions, identity: confirmed, snapshotStartedAt: revision)
         for transaction in transactions where matches(transaction, confirmed) {

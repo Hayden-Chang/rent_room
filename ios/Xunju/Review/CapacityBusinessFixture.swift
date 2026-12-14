@@ -51,9 +51,12 @@ enum CapacityBusinessFixture {
             environment: "Sandbox", appTransactionID: CapacityBusinessFixture.identity.appTransactionID, purchaseDate: start,
             expirationDate: mode == "legacy" || plan == .lifetime ? nil : start.addingTimeInterval(duration))
     }
-    func product(_ id: String) throws -> CapacityProduct {
-        guard mode != "unavailable", let plan = MembershipPlan(productID: id) else { throw CoreFailure(message: "会员方案暂不可用，请稍后重试") }
-        return CapacityProduct(id: id, displayPrice: plan == .week ? "¥6" : plan == .year ? "¥24" : "¥48")
+    func products(for ids: [String]) throws -> [CapacityProduct] {
+        guard mode != "unavailable" else { throw CoreFailure(message: "会员方案暂不可用，请稍后重试") }
+        return ids.compactMap { id in
+            guard let plan = MembershipPlan(productID: id) else { return nil }
+            return CapacityProduct(id: id, displayPrice: plan == .week ? "¥6" : plan == .year ? "¥24" : "¥48")
+        }
     }
     func purchase(_ product: CapacityProduct, accountToken: UUID) throws -> CapacityPurchaseResult {
         guard mode != "refund", let plan = MembershipPlan(productID: product.id) else { return .cancelled }

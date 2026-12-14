@@ -16,7 +16,7 @@ enum CapacityPurchaseResult: Sendable { case cancelled, pending, verified(Capaci
 @MainActor protocol CapacityStorefront: AnyObject {
     func identity(refresh: Bool) async throws -> PurchaseIdentity
     func stopObserving()
-    func product(_ id: String) async throws -> CapacityProduct
+    func products(for ids: [String]) async throws -> [CapacityProduct]
     func purchase(_ product: CapacityProduct, accountToken: UUID) async throws -> CapacityPurchaseResult
     func transactions(synchronize: Bool) async throws -> [CapacityTransaction]
     func finish(_ transaction: CapacityTransaction) async
@@ -43,11 +43,14 @@ enum CapacityPurchaseResult: Sendable { case cancelled, pending, verified(Capaci
         return try PurchaseIdentity(appTransactionID: value.appTransactionID, bundleID: value.bundleID,
             environment: value.environment.rawValue, signedAppTransaction: result.jwsRepresentation).validated()
     }
-    func product(_ id: String) async throws -> CapacityProduct {
-        guard let product = try await Product.products(for: [id]).first(where: { $0.id == id }),
-              matchesPlan(product) else { throw CoreFailure(message: "会员方案暂不可用，请稍后重试") }
-        products[id] = product
-        return CapacityProduct(id: id, displayPrice: product.displayPrice)
+    func products(for ids: [String]) async throws -> [CapacityProduct] {
+        let catalog = try await Product.products(for: ids)
+        var offers: [CapacityProduct] = []
+        for product in catalog where ids.contains(product.id) && matchesPlan(product) {
+            products[product.id] = product
+            offers.append(CapacityProduct(id: product.id, displayPrice: product.displayPrice))
+        }
+        return offers
     }
     private func matchesPlan(_ product: Product) -> Bool {
         if product.id == PurchaseLedger.productID { return product.type == .consumable }

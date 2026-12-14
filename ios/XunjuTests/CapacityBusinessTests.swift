@@ -23,8 +23,9 @@ import XCTest
         if identityFails { throw CoreFailure(message: "offline") }; return purchaseIdentity
     }
     func stopObserving() { receive = nil }
-    func product(_ id: String) throws -> CapacityProduct {
-        if productFails { throw CoreFailure(message: "商品暂不可用") }; return CapacityProduct(id: id, displayPrice: "$1.99")
+    func products(for ids: [String]) throws -> [CapacityProduct] {
+        if productFails { throw CoreFailure(message: "商品暂不可用") }
+        return ids.map { CapacityProduct(id: $0, displayPrice: "$1.99") }
     }
     func purchase(_ product: CapacityProduct, accountToken: UUID) throws -> CapacityPurchaseResult {
         purchases += 1
