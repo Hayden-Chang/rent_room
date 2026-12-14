@@ -53,10 +53,9 @@ struct ReplayLifecycle: ViewModifier {
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
-        content
-            .onChange(of: phase) { _, phase in
-                if phase == .background { session.stop() }
-            }
-            .onDisappear(perform: session.stop)
+        // A full-screen form can hide the current view without leaving the app.
+        content.onChange(of: phase) { _, phase in
+            if phase == .background { session.stop() }
+        }
     }
 }

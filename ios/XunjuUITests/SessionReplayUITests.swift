@@ -83,7 +83,10 @@ final class SessionReplayUITests: XCTestCase {
     private func dismissCurrency(_ app: XCUIApplication) {
         let decline = app.buttons["currency.prompt.decline"]
         XCTAssertTrue(decline.waitForExistence(timeout: 10))
-        assertNoPromptOrBadge(app)
+        // The currency overlay itself has .isModal and appears as an XCTest alert.
+        XCTAssertTrue(decline.isHittable)
+        XCTAssertFalse(app.alerts["允许分享使用数据吗？"].exists)
+        XCTAssertFalse(app.alerts["Allow sharing usage data?"].exists)
         decline.tap()
         XCTAssertTrue(decline.waitForNonExistence(timeout: 5))
     }
@@ -137,6 +140,13 @@ final class SessionReplayUITests: XCTestCase {
         tapSwitch(app, expectOn: true)
         app.buttons["tab.房源"].tap()
         XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 5))
+        // Presenting and dismissing the full-screen naming form does not end a foreground visit.
+        app.buttons["home.add"].tap()
+        XCTAssertTrue(app.buttons["prompt.confirm"].waitForExistence(timeout: 5))
+        app.navigationBackButton.tap()
+        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 5))
+        checkSettings(app, enabled: true)
+        app.buttons["tab.房源"].tap()
         app.buttons["home.add"].tap()
         XCTAssertTrue(app.buttons["prompt.confirm"].waitForExistence(timeout: 5))
         assertNoPromptOrBadge(app)

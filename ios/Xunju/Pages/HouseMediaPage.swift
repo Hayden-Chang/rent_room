@@ -104,10 +104,10 @@ struct MediaPickerSheet: View {
                     case .failure(let failure): error = failure.localizedDescription
                     }
                 }
-                .postHogMask()
                 .ignoresSafeArea()
                 .presentationBackground(.black)
                 .accessibilityIdentifier("media.camera")
+                .postHogMask()
             }
     }
     private func load(_ items: [PhotosPickerItem]) {

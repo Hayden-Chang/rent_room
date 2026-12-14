@@ -100,7 +100,8 @@ struct PlacePickerSurface: View {
                             reviewCameraChanged?(context.camera.distance)
                             #endif
                             if !readonly { moved(GeographicPoint(latitude: context.region.center.latitude, longitude: context.region.center.longitude)) }
-                        }.postHogMask().accessibilityIdentifier("place.map")
+                        }.accessibilityIdentifier("place.map")
+                        .postHogMask()
                     AppText("●").font(.system(size: 22)).foregroundStyle(XJTheme.primary)
                         .frame(width: 24, height: 24).background(.white).clipShape(Circle())
                         .frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false).accessibilityHidden(true)
