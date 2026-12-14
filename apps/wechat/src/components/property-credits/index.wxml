@@ -3,22 +3,22 @@
  <view class="summary">
   <view class="infinity" aria-hidden="true">∞</view>
   <view class="summary-title">{{membership.plan==='lifetime'?'永久会员':membership.plan==='expired'?'会员已到期':membership.plan==='week'?'周会员':membership.plan==='year'?'年会员':'剩余免费房源点数'}}</view>
-  <view class="balance">{{unlimited?'无限点数':remaining}}<text wx:if="{{!unlimited}}"> 点</text></view>
+  <view class="balance">{{unlimited?'无限点数':remaining}}<text class="balance-unit" wx:if="{{!unlimited}}"> 点</text></view>
   <view wx:if="{{membership.plan==='lifetime'}}" class="rules">{{membership.legacy?'感谢早期支持，已为你永久开通':'不限新增房源数量，无需续费'}}</view>
   <view wx:elif="{{unlimited}}" class="rules">有效期至 {{expiry}}，不自动续费</view>
   <view wx:else class="rules">{{membership.plan==='expired'?'已有房源仍可查看和编辑':'每新增 1 套房源消耗 1 点'}}</view>
  </view>
  <block wx:if="{{!unlimited}}">
   <view class="title">开通会员，无限房源数量</view>
-  <button wx:for="{{plans}}" wx:key="plan" class="plan plan-{{item.plan}} {{selected===item.plan?'selected':''}}" disabled="{{busy}}" data-plan="{{item.plan}}" bindtap="select" aria-label="{{item.name}} {{item.displayPrice}} {{selected===item.plan?'已选中':''}}">
+  <button wx:for="{{plans}}" wx:key="plan" class="member-button plan plan-{{item.plan}} {{selected===item.plan?'selected':''}}" disabled="{{busy}}" data-plan="{{item.plan}}" bindtap="select" aria-label="{{item.name}} {{item.displayPrice}} {{selected===item.plan?'已选中':''}}">
    <view class="radio">{{selected===item.plan?'✓':''}}</view>
    <view class="description">{{item.name}}<view class="detail">{{item.days?item.days+' 天，不自动续费':'一次付费，永久有效'}}</view></view>
    <view class="price">{{item.displayPrice}}</view>
   </button>
   <view class="purchase-wrap">
-   <button class="purchase" hover-class="purchase-pressed" loading="{{busy}}" disabled="{{busy || (authenticated && !quoted)}}" bindtap="purchase">{{authenticated && !quoted?'此方案暂不可用':pending?'核对付款并重试':authenticated?'开通'+(selected==='lifetime'?'永久会员':selected==='week'?'周会员':'年会员'):'微信登录后开通'}}</button>
+   <button class="member-button purchase {{busy || (authenticated && !quoted) ? 'purchase-disabled' : ''}}" hover-class="purchase-pressed" loading="{{busy}}" disabled="{{busy || (authenticated && !quoted)}}" bindtap="purchase">{{authenticated && !quoted?'此方案暂不可用':pending?'核对付款并重试':authenticated?'开通'+(selected==='lifetime'?'永久会员':selected==='week'?'周会员':'年会员'):'微信登录后开通'}}</button>
   </view>
  </block>
  <view wx:if="{{pending || error}}" class="error">{{pending?'支付结果正在确认，请勿重复购买':error}}</view>
- <button class="restore" disabled="{{busy}}" bindtap="restore">{{authenticated?'刷新会员状态':'微信登录并恢复购买记录'}}</button>
+ <button class="member-button restore" disabled="{{busy}}" bindtap="restore">{{authenticated?'刷新会员状态':'微信登录并恢复购买记录'}}</button>
 </view>
