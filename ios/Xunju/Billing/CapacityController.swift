@@ -4,7 +4,7 @@ import Observation
 @MainActor @Observable final class CapacityController {
     private(set) var activity = CapacityActivity.idle
     private(set) var error = ""
-    private(set) var product: CapacityProduct?
+    private(set) var products: [MembershipPlan: CapacityProduct] = [:]
     @ObservationIgnored private weak var workspace: AppWorkspace?
     @ObservationIgnored private let storefront: any CapacityStorefront
     @ObservationIgnored private var identityEpoch = 0
@@ -18,12 +18,15 @@ import Observation
     }
     func identityChanged() {
         identityEpoch += 1
-        identity = nil; product = nil; pending = false; awaitingApproval = false; error = ""; activity = .idle
+        identity = nil; products = [:]; pending = false; awaitingApproval = false; error = ""; activity = .idle
     }
-    /// StoreKit is contacted only in the user-initiated capacity flow.
     func start() {
         storefront.observe { [weak self] transaction in
-            guard let self, let identity = self.identity, self.matches(transaction, identity) else { return }
+            guard let self, PurchaseLedger.recognizes(transaction.productID) else { return }
+            guard let identity = self.identity, self.matches(transaction, identity) else {
+                await self.refreshMembership()
+                return
+            }
             do {
                 try await self.confirm(transaction, identity: identity)
                 if self.current(identity) {
@@ -39,27 +42,66 @@ import Observation
         }
     }
     func stop() { storefront.stopObserving() }
+    func refreshMembership() async {
+        guard !activity.busy else { return }
+        let epoch = identityEpoch
+        do {
+            let transactions = try await storefront.transactions(synchronize: false)
+            guard epoch == identityEpoch, !activity.busy,
+                  transactions.contains(where: { PurchaseLedger.recognizes($0.productID) }) || workspace?.purchaseBalance != nil else { return }
+            let value = try await prepare()
+            guard !activity.busy, current(value), let workspace else { return }
+            try workspace.recordPurchases(transactions, identity: value)
+            for transaction in transactions where matches(transaction, value) {
+                try await acknowledge(transaction, identity: value)
+            }
+            guard epoch == identityEpoch, current(value), !activity.busy else { return }
+            pending = awaitingApproval
+            activity = pending ? .pending : .idle
+        } catch { return }
+    }
     func load() async {
         guard !activity.busy else { return }
         activity = .loading; error = ""
         defer { activity = pending ? .pending : .idle }
         do {
             let identity = try await reconcile(synchronize: false)
-            product = nil
-            let loaded = try await storefront.product(PurchaseLedger.productID)
-            guard current(identity) else { throw CancellationError() }
-            guard loaded.id == PurchaseLedger.productID else { throw CoreFailure(message: "房源包信息不一致") }
-            product = loaded
-        } catch is CancellationError {} catch { product = nil; self.error = error.localizedDescription }
+            try await refreshProducts(identity)
+            if products.isEmpty, workspace?.membershipStatus.unlimited != true { error = "会员方案暂不可用，请稍后重试" }
+        } catch is CancellationError {} catch { products = [:]; self.error = error.localizedDescription }
     }
-    func purchase() async {
-        guard !activity.busy, !pending, let product else { return }
+    private func refreshProducts(_ identity: PurchaseIdentity) async throws {
+        let epoch = identityEpoch
+        let offers = try? await storefront.products(for: MembershipPlan.allCases.map(\.productID))
+        guard epoch == identityEpoch, current(identity) else { throw CancellationError() }
+        try Task.checkCancellation()
+        var loaded: [MembershipPlan: CapacityProduct] = [:]
+        for product in offers ?? [] where !product.displayPrice.isEmpty {
+            if let plan = MembershipPlan(productID: product.id) { loaded[plan] = product }
+        }
+        products = loaded
+    }
+    func purchase(_ plan: MembershipPlan = .year) async {
+        guard !activity.busy, !pending, let product = products[plan], let buyer = identity,
+              workspace?.membershipStatus.unlimited != true else { return }
         activity = .purchasing; error = ""
         defer { activity = pending ? .pending : .idle }
         do {
             let identity = try await reconcile(synchronize: false)
+            guard buyer.account == identity.account, products[plan]?.id == product.id,
+                  workspace?.membershipStatus.unlimited != true else { return }
+            try await refreshProducts(identity)
+            guard !pending, workspace?.membershipStatus.unlimited != true else { return }
+            guard let currentProduct = products[plan] else {
+                error = "会员方案暂不可用，请稍后重试"
+                return
+            }
+            guard currentProduct.displayPrice == product.displayPrice else {
+                error = "价格已更新，请确认后重新购买"
+                return
+            }
             let started = Date().timeIntervalSince1970
-            switch try await storefront.purchase(product, accountToken: identity.accountToken) {
+            switch try await storefront.purchase(currentProduct, accountToken: identity.accountToken) {
             case .cancelled: break
             case .pending:
                 if current(identity) {
@@ -68,6 +110,7 @@ import Observation
                 }
             case .verified(let transaction):
                 guard current(identity) else { return }
+                guard transaction.productID == product.id else { throw CoreFailure(message: "会员购买记录无效，请恢复购买") }
                 pending = true
                 _ = try? workspace?.store.call("reviewPurchasePending", ["value": .string(transaction.id)])
                 try await confirm(transaction, identity: identity, requestReview: true)
@@ -89,7 +132,7 @@ import Observation
         guard epoch == identityEpoch else { throw CancellationError() }
         try Task.checkCancellation()
         if let old = identity, old.account != value.account {
-            product = nil; pending = false; awaitingApproval = false
+            products = [:]; pending = false; awaitingApproval = false
         }
         identity = value
         if let workspace, let cached = workspace.purchaseBalance, cached.account != value.account {
@@ -99,12 +142,12 @@ import Observation
         return value
     }
     @discardableResult private func reconcile(synchronize: Bool) async throws -> PurchaseIdentity {
-        let value = try await prepare()
+        let value = try await prepare(refresh: synchronize)
         let revision = workspace?.purchaseRevision ?? 0
         let transactions = try await storefront.transactions(synchronize: synchronize)
         guard current(value) else { throw CancellationError() }
-        let confirmed = try await prepare(refresh: synchronize)
-        guard current(confirmed), let workspace else { throw CancellationError() }
+        let confirmed = try await prepare()
+        guard current(value), confirmed.account == value.account, let workspace else { throw CancellationError() }
         try workspace.recordPurchases(transactions, identity: confirmed, snapshotStartedAt: revision)
         for transaction in transactions where matches(transaction, confirmed) {
             try await acknowledge(transaction, identity: confirmed)
@@ -115,12 +158,12 @@ import Observation
     private func matches(_ transaction: CapacityTransaction, _ identity: PurchaseIdentity) -> Bool {
         // Old purchases may have no appAccountToken; Apple's signed appTransactionID
         // establishes ownership without creating an app account or a new device identity.
-        transaction.productID == PurchaseLedger.productID && transaction.environment == identity.environment
+        PurchaseLedger.recognizes(transaction.productID) && transaction.environment == identity.environment
             && transaction.appTransactionID == identity.appTransactionID
     }
     private func confirm(_ transaction: CapacityTransaction, identity: PurchaseIdentity, requestReview: Bool = false) async throws {
         guard current(identity), matches(transaction, identity), let workspace else {
-            throw CoreFailure(message: "请使用购买时的 App Store 账号恢复点数")
+            throw CoreFailure(message: "请使用购买时的 App Store 账号恢复购买")
         }
         try workspace.recordPurchases([transaction], identity: identity)
         try await acknowledge(transaction, identity: identity, requestReview: requestReview)

@@ -6,7 +6,7 @@ enum LocalSettingsAction: String, CaseIterable {
         switch self {
         case .language: "语言"
         case .currency: "货币类型"
-        case .capacity: "房源点数"
+        case .capacity: "房源会员"
         case .workplace: "上班地点"
         case .archive: "删除房源"
         case .templates: "模板"
@@ -21,6 +21,12 @@ enum LocalSettingsAction: String, CaseIterable {
 /// Presentation only. The owner supplies navigation and local persisted state.
 struct LocalSettingsSurface: View {
     let remaining: Int
+    var unlimited = false
+    private var balance: String {
+        let english = AppLanguage.shared.value == .english
+        if unlimited { return english ? "Unlimited" : "无限点数" }
+        return english ? "\(remaining) credits" : "\(remaining) 点"
+    }
     let archived: Int
     let workplace: String
     let version: String
@@ -30,7 +36,7 @@ struct LocalSettingsSurface: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            XJCard(verticalPadding: 4) { row(.capacity, detail: AppLanguage.shared.value == .english ? "\(remaining) credits" : "\(remaining) 点", rawDetail: true, showsDivider: false) }
+            XJCard(verticalPadding: 4) { row(.capacity, detail: balance, rawDetail: true, showsDivider: false) }
             XJCard(verticalPadding: 4) {
                 VStack(spacing: 0) {
                     row(.workplace, detail: workplace.isEmpty ? AppCopy.text("未设置") : workplace, rawDetail: true)

@@ -13,7 +13,7 @@ import {currencyState,normalizeCurrency,addCurrencyHouse,currencyComparison} fro
 import {recordHouseCreated, mergeReviewProgress, reviewActions} from './app-review.js';
 import {localDay} from '../../apps/wechat/src/lib/xiaoda-state.js';
 
-let store, sessionPacks = 0, freeLimit = 1, creditAccount = 'local';
+let store, sessionPacks = 0, freeLimit = 1, creditAccount = 'local', membership = null;
 let deliveredState, summaryState, cachedSummaries;
 let deliveredHouses = new Map();
 const readOperations = new Set(['form', 'targets', 'issues', 'media', 'compare', 'inspectionGuide', 'templates', 'setupState']);
@@ -23,7 +23,7 @@ export function initialize(raw, packs = 0, free = 1, account = 'local', firstVis
   deliveredState = summaryState = cachedSummaries = undefined;
   deliveredHouses = new Map();
   readState = readDay = undefined; readBytes = 0; readCache.clear();
-  sessionPacks = packs; freeLimit = free; creditAccount = account;
+  sessionPacks = packs; freeLimit = free; creditAccount = account; membership = null;
   let currencyRead = false;
   store = createStore({
     read: () => {
@@ -52,7 +52,7 @@ export function initialize(raw, packs = 0, free = 1, account = 'local', firstVis
       if (error) throw Error(error);
       raw = text;
     }
-  }, {getPacks: () => sessionPacks, getFreeLimit: () => freeLimit, getCreditAccount: () => creditAccount, onHouseCreated: recordHouseCreated, firstVisit, exampleLanguage});
+  }, {getPacks: () => sessionPacks, getFreeLimit: () => freeLimit, getCreditAccount: () => creditAccount, getMembership: () => membership, onHouseCreated: recordHouseCreated, firstVisit, exampleLanguage});
   return dispatch('{"operation":"snapshot"}');
 }
 
@@ -72,9 +72,10 @@ function execute({operation, id, name, field, property, value, group, view, fold
   if (Object.hasOwn(reviewActions, operation)) return reviewActions[operation](store, {value});
   switch (operation) {
     case 'snapshot': return null;
+    case 'restoreMembership': membership = value; return null;
     case 'setPurchaseContext': {
       if(!value||!Number.isSafeInteger(value.packs)||value.packs<0||!Number.isSafeInteger(freeLimit+10*value.packs))throw Error('房源点数无效');
-      store.bindCreditAccount(value.account);sessionPacks=value.packs;creditAccount=value.account;return null;
+      store.bindCreditAccount(value.account);sessionPacks=value.packs;creditAccount=value.account;membership=value.membership;return null;
     }
     case 'setPacks': {
       if (!Number.isSafeInteger(value) || value < 0 || !Number.isSafeInteger(freeLimit + 10 * value)) throw new Error('容量无效');

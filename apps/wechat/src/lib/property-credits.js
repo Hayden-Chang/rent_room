@@ -37,7 +37,7 @@ export function creditsInfo(state,packs,freeLimit,account='local') {
 export function assertCredits(state,packs,freeLimit,account='local',additional=1) {
   if(!count(additional))throw Error('新增房源数量无效');
   const info=creditsInfo(state,packs,freeLimit,account);
-  if(additional>info.remaining){const error=Error('房源点数不足，请先购买房源点数');error.code='HOUSE_CAPACITY';error.additional=additional;throw error;}
+  if(additional>info.remaining){const error=Error('房源点数不足，请先开通会员');error.code='HOUSE_CAPACITY';error.additional=additional;throw error;}
   return info;
 }
 export function spendCredit(state,packs,freeLimit,account='local') {

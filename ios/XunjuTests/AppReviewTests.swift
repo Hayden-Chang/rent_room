@@ -12,7 +12,7 @@ import XCTest
     func testPurchaseAndThirdCreationShareOneDurableRequest() async throws {
         let (workspace, storefront, sessions) = try fixture()
         await workspace.billing.load(); await workspace.billing.purchase()
-        XCTAssertEqual(workspace.store.capacity.packs, 1)
+        XCTAssertTrue(workspace.membershipStatus.unlimited)
         XCTAssertTrue(try workspace.store.call("reviewRequest").bool)
         for index in 1...3 { _ = try workspace.store.add("房源\(index)") }
         XCTAssertFalse(try workspace.store.call("reviewRequest").bool)
@@ -66,7 +66,7 @@ import XCTest
             let (workspace, storefront, _) = try fixture()
             storefront.outstanding = [storefront.transaction]
             if restore { await workspace.billing.restore() } else { await workspace.billing.load() }
-            XCTAssertEqual(workspace.store.capacity.packs, 1)
+            XCTAssertTrue(workspace.membershipStatus.unlimited)
             XCTAssertFalse(try workspace.store.call("reviewRequest").bool)
         }
     }
@@ -97,7 +97,7 @@ import XCTest
             let reopened = try AppWorkspace(root: workspace.scopes.root, keychain: sessions, storefront: storefront)
             storefront.outstanding = [storefront.transaction]
             await reopened.billing.load()
-            XCTAssertEqual(reopened.store.capacity.packs, 1)
+            XCTAssertTrue(reopened.membershipStatus.unlimited)
             XCTAssertTrue(try reopened.store.call("reviewRequest").bool)
             await reopened.billing.restore()
             XCTAssertFalse(try reopened.store.call("reviewRequest").bool)
@@ -125,7 +125,7 @@ import XCTest
         try FileManager.default.removeItem(at: current)
         try FileManager.default.createDirectory(at: current, withIntermediateDirectories: false)
         XCTAssertThrowsError(try workspace.store.call("reviewRequest"))
-        XCTAssertEqual(workspace.store.capacity.packs, 1)
+        XCTAssertTrue(workspace.membershipStatus.unlimited)
         XCTAssertEqual(storefront.finished, ["10001"])
         XCTAssertTrue(workspace.billing.error.isEmpty)
         XCTAssertFalse(workspace.store.state["iosReview"]["requested"].bool)

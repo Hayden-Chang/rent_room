@@ -31,7 +31,7 @@ it.each(['from home','as the entry page'])('preserves a native back destination 
  const original=r.app.service.store.add('已保存的房源');r.app.service.store.answer(original,'f1_3','value','88');
  r.app.service.store.change(s=>s.xiaoda.intent={kind:'create',houseId:'',name:'之前填写的名字'});r.m.packs(1);
  await r.page('capacity',{intent:'1'}).loginForCapacity();
- expect(r.stack).toEqual(['/pages/home/index','/pages/capacity/index?intent=1']);
+ expect(r.stack).toEqual(['/pages/home/index','/pages/capacity/index?plan=year&intent=1']);
  const capacity=r.page('capacity',{intent:'1'});await capacity.refreshEntitlements();
  expect(r.stack).toEqual(['/pages/home/index','/pages/new-house/index']);
  const name=r.page('new-house');expect(name.data.name).toBe('之前填写的名字');
@@ -47,8 +47,8 @@ it.each(['from home','as the entry page'])('preserves a native back destination 
 
 it('keeps the capacity page returnable when login has no pending create or restore',async()=>{
  const r=runtime(['/pages/settings/index','/pages/capacity/index']);
- await r.page('capacity').loginForCapacity();
- expect(r.stack).toEqual(['/pages/home/index','/pages/capacity/index']);
+ await r.page('capacity',{plan:'week'}).loginForCapacity();
+ expect(r.stack).toEqual(['/pages/home/index','/pages/capacity/index?plan=week']);
  expect(r.app.service.store.get().xiaoda.intent).toBeUndefined();
 });
 

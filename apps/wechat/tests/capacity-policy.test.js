@@ -59,7 +59,7 @@ it('keeps the last valid policy on malformed responses and ignores caches for an
  const app=launch(m);app.onShow();await tick();expect(app.service.store.capacity().limit).toBe(4);
  expect(JSON.parse(m.disk.get(path)).capacity.freeLimit).toBe(4);
  m.disk.set(path,JSON.stringify({url:'https://other.invalid',capacity:capacity(99)}));
- expect(launch(m).service.store.capacity().limit).toBe(1);
+ expect(launch(m).service.store.capacity().limit).toBe(2);
 });
 
 it('refreshes policy independently of sales availability and leaves paid packs account scoped',async()=>{
@@ -90,7 +90,7 @@ it.each([-1,1.5,'3',null,Number.MAX_SAFE_INTEGER+1])('rejects malformed public a
 it('rejects unsupported policy versions and a total beyond safe integer capacity',async()=>{
  for(const data of [{...identity(3),capacity:{version:3,freeLimit:3}},identity(Number.MAX_SAFE_INTEGER,1)]){
   const m=accountWx();m.respond(()=>({statusCode:200,data}));const app=launch(m);
-  expect(await app.auth.login()).toBe(false);expect(app.service.store.capacity().limit).toBe(1);
+  expect(await app.auth.login()).toBe(false);expect(app.service.store.capacity().limit).toBe(2);
  }
 });
 
@@ -127,7 +127,7 @@ it('keeps new creation blocked after policy decreases, while existing records re
 it('keeps a live policy when disk is full without claiming it survived a restart',async()=>{
  const m=accountWx(),app=launch(m);m.freeCapacity(4);m.failDisk(true);await app.auth.refreshCapacity();
  expect(app.service.store.capacity().limit).toBe(4);expect(m.disk.has(dataRoot(m.wx)+'/capacity-policy.json')).toBe(false);
- m.failDisk(false);expect(launch(m).service.store.capacity().limit).toBe(1);
+ m.failDisk(false);expect(launch(m).service.store.capacity().limit).toBe(2);
 });
 
 

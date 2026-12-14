@@ -13,6 +13,7 @@ enum ReviewSurface: String {
     case appUpdate = "app-update"
     case sessionReplay = "session-replay"
     case propertyCredits = "property-credits"
+    case membership
     case brandLaunch = "brand-launch"
     case regionalSettings = "regional-settings"
     case appStoreReview = "app-store-review"
@@ -45,6 +46,8 @@ struct ComponentReviewHost: View {
             SessionReplayReviewHost()
         } else if surface == .outsideInput {
             OutsideInputReviewHost()
+        } else if surface == .membership {
+            MembershipReviewHost()
         } else if surface == .propertyCredits {
             PropertyCreditsReviewHost()
         } else if surface == .touchMenu {
@@ -87,7 +90,7 @@ struct ComponentReviewHost: View {
                     case .account: account
                     case .fields: AnswerReviewHost()
                     case .summary: SummaryReviewHost()
-                    case .sessionReplay: EmptyView()
+                    case .membership, .sessionReplay: EmptyView()
                     case .place, .routes, .speed, .coach, .speedConsent, .measurements, .media, .issueMedia, .headings, .corridor, .issueCards, .fieldMedia, .capacity, .topFloor, .wheels, .inspectionSetup, .inspectionTeaching, .appUpdate, .brandLaunch, .regionalSettings, .appStoreReview, .propertyCredits, .houseLongPressHint, .touchMenu, .outsideInput: EmptyView()
                     }
                     if !event.isEmpty {
@@ -115,6 +118,7 @@ struct ComponentReviewHost: View {
         switch surface {
         case .appUpdate, .sessionReplay: "我的"
         case .propertyCredits: "房源点数"
+        case .membership: "房源会员"
         case .appStoreReview: "我的"
         case .houseLongPressHint: "我的房源"
         case .touchMenu: "我的房源"

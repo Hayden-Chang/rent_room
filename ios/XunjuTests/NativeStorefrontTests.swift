@@ -19,13 +19,39 @@ import StoreKitTest
             XCTAssertFalse((Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").isEmpty)
         }
     }
+    func testLocalStoreKitMembershipProductsAndTransactions() async throws {
+        let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Capacity", withExtension: "storekit"))
+        let session = try SKTestSession(contentsOf: file)
+        session.disableDialogs = true
+        defer { session.clearTransactions() }
+        let storefront = NativeStorefront()
+        let products = try await storefront.products(for: MembershipPlan.allCases.map(\.productID))
+        XCTAssertEqual(products.count, 3)
+        for plan in MembershipPlan.allCases {
+            session.clearTransactions()
+            let product = try XCTUnwrap(products.first { $0.id == plan.productID })
+            XCTAssertFalse(product.displayPrice.isEmpty)
+            let token = UUID()
+            guard case .verified(let purchase) = try await storefront.purchase(product, accountToken: token) else {
+                return XCTFail("Local membership purchase did not verify")
+            }
+            let history = try await storefront.transactions(synchronize: false)
+            let record = try XCTUnwrap(history.first { $0.id == purchase.id })
+            XCTAssertEqual(record.environment, "Xcode")
+            XCTAssertEqual(record.productID, plan.productID)
+            XCTAssertEqual(record.accountToken, token)
+            XCTAssertEqual(record.expirationDate == nil, plan == .lifetime)
+            await storefront.finish(record)
+        }
+    }
     func testRealStoreKitConsumableUsesAccountTokenAndStaysUnfinishedUntilAcknowledged() async throws {
         let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Capacity", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: file)
         session.disableDialogs = true; session.clearTransactions()
         defer { session.clearTransactions() }
         let storefront = NativeStorefront(), account = UUID()
-        let product = try await storefront.product("com.keeline.xunju.ios.capacity10")
+        let products = try await storefront.products(for: [PurchaseLedger.productID])
+        let product = try XCTUnwrap(products.first)
         XCTAssertFalse(product.displayPrice.isEmpty)
         guard case .verified(let first) = try await storefront.purchase(product, accountToken: account) else { return XCTFail("Local purchase did not verify") }
         XCTAssertEqual(first.accountToken, account); XCTAssertEqual(first.environment, "Xcode")

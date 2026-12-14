@@ -61,7 +61,7 @@ struct HomePage: View {
                 else if path.isEmpty { workspace.perform { try workspace.store.call("cancelHouseAction") } }
             }) {
                 NavigationStack { NewHouseSurface(name: workspace.store.state["xiaoda"]["intent"]["name"].string.isEmpty ? AppCopy.text("第\(workspace.store.nextHouseNumber)套") : workspace.store.state["xiaoda"]["intent"]["name"].string) { value in
-                    if workspace.store.capacity.remaining == 0 {
+                    if !workspace.canCreateHouse {
                         try workspace.store.call("beginHouseAction", ["value": .string("create"), "name": .string(value)])
                         capacityAfterName = true; return
                     }
@@ -93,7 +93,7 @@ struct HomePage: View {
     private func add() {
         workspace.perform {
             let info = try workspace.store.call("beginHouseAction", ["value": .string("create")])
-            if info["remaining"].int > 0 { adding = true } else { capacity = true }
+            if info["unlimited"].bool || info["remaining"].int > 0 { adding = true } else { capacity = true }
         }
     }
     private func refreshGuide() {

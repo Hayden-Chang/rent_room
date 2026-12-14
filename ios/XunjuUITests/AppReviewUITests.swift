@@ -87,10 +87,10 @@ import XCTest
     func testVerifiedPurchaseRequestsSystemReviewAfterThankYou() {
         let app = launch(purchase: true)
         app.buttons["tab.我的"].tap(); app.buttons["local-settings.capacity"].tap()
-        let purchase = app.buttons["credits.purchase"]
+        let purchase = app.buttons["membership.purchase"]
         let enabled = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: purchase)
         wait(for: [enabled], timeout: 8); purchase.tap()
-        let granted = expectation(for: NSPredicate(format: "label MATCHES %@", "^12[^0-9]*$"), evaluatedWith: app.staticTexts["credits.balance"])
+        let granted = expectation(for: NSPredicate(format: "label == %@", "无限点数"), evaluatedWith: app.staticTexts["membership.balance"])
         wait(for: [granted], timeout: 8)
         dismissSystemReview(app, name: "review-after-verified-purchase")
         XCTAssertFalse(app.buttons["关闭反馈"].exists)

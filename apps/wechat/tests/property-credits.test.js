@@ -1,4 +1,4 @@
-import {it,expect} from 'vitest';
+import {it,expect,vi} from 'vitest';
 import {createStore} from '../src/lib/store.js';
 import {emptyState,freshHouse} from '../src/lib/model.js';
 import {withCreditStorage} from '../src/lib/credit-storage.js';
@@ -19,6 +19,19 @@ it.each([[0,2,1,1],[1,2,5,7],[0,2,5,0]])('silently migrates remaining legacy cre
  expect(store.capacity().remaining).toBe(remaining);store.archive(state.houses[0].id,true);
  const reopened=createStore(io,options);expect(reopened.capacity().remaining).toBe(remaining);
  reopened.remove(state.houses[0].id);expect(createStore(io,options).capacity().remaining).toBe(remaining);
+});
+it('retires unused points at the expiry boundary during a creation without changing existing houses',()=>{
+ const clock=vi.spyOn(Date,'now').mockReturnValue(999999);
+ try{
+  const store=createStore(disk(),{getFreeLimit:()=>2,getMembership:()=>({expiresAt:1000000})});
+  const first=store.add('已有房源');
+  expect(store.checkCapacity(1000)).toMatchObject({unlimited:true,remaining:0});
+  clock.mockReturnValue(1000000);
+  expect(store.capacity()).toMatchObject({unlimited:false,remaining:0});
+  expect(()=>store.add('过期后确认')).toThrow('点数不足');
+  expect(()=>store.checkCapacity()).toThrow('点数不足');
+  expect(store.house(first).name).toBe('已有房源');
+ }finally{clock.mockRestore();}
 });
 it('charges only successful creation, with free import, replacement, archive and restore at zero',()=>{
  const io=disk(),s=createStore(io),id=s.add('新建');expect(s.capacity().remaining).toBe(0);

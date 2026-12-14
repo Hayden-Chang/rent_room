@@ -8,6 +8,7 @@ import {writeIssue} from './issues.js';
 import {createBilling} from './billing.js';
 import {dataRoot,validAccountId} from './account-storage.js';
 import {createCreditClient} from './credit-client.js';
+import {membershipInfo} from './membership.js';
 import {inheritGuestCredits,rememberGuestAllowance} from './guest-credit-claims.js';
 import {createAccountProfile} from './account-profile.js';
 
@@ -61,8 +62,8 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
   const creditClient=remoteCredits?createCreditClient({fs,root,billing,ensureActive,migrationActive,
     createLocal(name,id,requestId){ensureActive();creditReserved=requestId;try{return rawStore.add(name,h=>{h.id=id;});}finally{creditReserved=null;}}}):null;
   if(remoteCredits){
-    store.capacity=()=>{ensureActive();const info=rawStore.capacity(),balance=billing.snapshot().credits;return {...info,remaining:balance?.migrated?balance.remaining:0};};
-    store.checkCapacity=(additional=1)=>{const info=store.capacity();if(additional>info.remaining){const error=Error('房源点数不足，请先购买房源点数');error.code='HOUSE_CAPACITY';throw error;}return info;};
+    store.capacity=()=>{ensureActive();const info=rawStore.capacity(),balance=billing.snapshot().credits;return {...info,remaining:balance?.migrated?balance.remaining:0,...membershipInfo(balance)};};
+    store.checkCapacity=(additional=1)=>{const info=store.capacity();if(!info.unlimited&&additional>info.remaining){const error=Error('房源点数不足，请先开通会员');error.code='HOUSE_CAPACITY';throw error;}return info;};
   }
   const profile={};
   for(const [name,fn] of Object.entries(createAccountProfile(fs,root)))profile[name]=(...args)=>{if(!active)throw Error('请先登录');return fn(...args);};

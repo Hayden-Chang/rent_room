@@ -9,12 +9,14 @@ struct CapacityTransaction: Codable, Sendable, Equatable {
     var quantity: Int = 1
     var revocationDate: Date? = nil
     var signedDate: Date = .distantPast
+    var expirationDate: Date? = nil
+    var isUpgraded: Bool? = nil
 }
 enum CapacityPurchaseResult: Sendable { case cancelled, pending, verified(CapacityTransaction) }
 @MainActor protocol CapacityStorefront: AnyObject {
     func identity(refresh: Bool) async throws -> PurchaseIdentity
     func stopObserving()
-    func product(_ id: String) async throws -> CapacityProduct
+    func products(for ids: [String]) async throws -> [CapacityProduct]
     func purchase(_ product: CapacityProduct, accountToken: UUID) async throws -> CapacityPurchaseResult
     func transactions(synchronize: Bool) async throws -> [CapacityTransaction]
     func finish(_ transaction: CapacityTransaction) async
@@ -29,12 +31,9 @@ enum CapacityPurchaseResult: Sendable { case cancelled, pending, verified(Capaci
     deinit { observer?.cancel() }
     func stopObserving() { observer?.cancel(); observer = nil }
     func identity(refresh: Bool) async throws -> PurchaseIdentity {
-        var result: VerificationResult<AppTransaction>
+        let result: VerificationResult<AppTransaction>
         if refresh { result = try await AppTransaction.refresh() }
         else { result = try await AppTransaction.shared }
-        if case .verified(let value) = result, value.appTransactionID.isEmpty, !refresh {
-            result = try await AppTransaction.refresh()
-        }
         guard case .verified(let value) = result else {
             throw CoreFailure(message: "App Store 购买身份未通过校验，请稍后恢复容量")
         }
@@ -44,15 +43,26 @@ enum CapacityPurchaseResult: Sendable { case cancelled, pending, verified(Capaci
         return try PurchaseIdentity(appTransactionID: value.appTransactionID, bundleID: value.bundleID,
             environment: value.environment.rawValue, signedAppTransaction: result.jwsRepresentation).validated()
     }
-    func product(_ id: String) async throws -> CapacityProduct {
-        guard let product = try await Product.products(for: [id]).first(where: { $0.id == id && $0.type == .consumable }) else {
-            throw CoreFailure(message: "房源包暂未开放购买，请稍后再试")
+    func products(for ids: [String]) async throws -> [CapacityProduct] {
+        let catalog = try await Product.products(for: ids)
+        var offers: [CapacityProduct] = []
+        for product in catalog where ids.contains(product.id) && matchesPlan(product) {
+            products[product.id] = product
+            offers.append(CapacityProduct(id: product.id, displayPrice: product.displayPrice))
         }
-        products[id] = product
-        return CapacityProduct(id: id, displayPrice: product.displayPrice)
+        return offers
+    }
+    private func matchesPlan(_ product: Product) -> Bool {
+        if product.id == PurchaseLedger.productID { return product.type == .consumable }
+        guard let plan = MembershipPlan(productID: product.id) else { return false }
+        if plan == .lifetime { return product.type == .nonConsumable }
+        guard product.type == .autoRenewable, let period = product.subscription?.subscriptionPeriod else { return false }
+        return period.value == 1 && period.unit == (plan == .week ? .week : .year)
     }
     func purchase(_ product: CapacityProduct, accountToken: UUID) async throws -> CapacityPurchaseResult {
-        guard let native = products[product.id] else { throw CoreFailure(message: "请重新加载房源包") }
+        guard let native = products[product.id], native.displayPrice == product.displayPrice else {
+            throw CoreFailure(message: "请重新加载会员方案")
+        }
         switch try await native.purchase(options: [.appAccountToken(accountToken)]) {
         case .userCancelled: return .cancelled
         case .pending: return .pending
@@ -87,7 +97,7 @@ enum CapacityPurchaseResult: Sendable { case cancelled, pending, verified(Capaci
     }
     private func remember(_ result: VerificationResult<StoreKit.Transaction>) throws -> CapacityTransaction {
         guard case .verified(let value) = result else { throw CoreFailure(message: "购买凭证未通过校验，请稍后恢复容量") }
-        let record = CapacityTransaction(id: String(value.id), productID: value.productID, accountToken: value.appAccountToken, environment: value.environment.rawValue, appTransactionID: value.appTransactionID, purchaseDate: value.purchaseDate, quantity: value.purchasedQuantity, revocationDate: value.revocationDate, signedDate: value.signedDate)
+        let record = CapacityTransaction(id: String(value.id), productID: value.productID, accountToken: value.appAccountToken, environment: value.environment.rawValue, appTransactionID: value.appTransactionID, purchaseDate: value.purchaseDate, quantity: value.purchasedQuantity, revocationDate: value.revocationDate, signedDate: value.signedDate, expirationDate: value.expirationDate, isUpgraded: value.isUpgraded)
         verified[record.id] = value
         return record
     }

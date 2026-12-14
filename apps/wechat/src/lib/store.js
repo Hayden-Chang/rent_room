@@ -5,7 +5,7 @@ import {initializeCredits,bindCredits,creditsInfo,assertCredits,spendCredit} fro
 import {withCreditStorage} from './credit-storage.js';
 import {exampleHouses} from './example-houses.js';
 
-export function createStore(adapter,{getPacks=()=>0,getFreeLimit=()=>1,getCreditAccount=()=>'local',onHouseCreated=()=>{},spendCreation=null,firstVisit=false,exampleLanguage='zh-Hans'}={}) {
+export function createStore(adapter,{getPacks=()=>0,getFreeLimit=()=>1,getCreditAccount=()=>'local',getMembership=()=>null,onHouseCreated=()=>{},spendCreation=null,firstVisit=false,exampleLanguage='zh-Hans'}={}) {
   adapter=withCreditStorage(adapter);
   let state=emptyState(),blocked=false,error='',revision=0,seeded=false;const listeners=new Set();
   const migrate=h=>syncElevatorPresence(mergeElectricity(migrateTopFloor(h)));
@@ -27,13 +27,31 @@ export function createStore(adapter,{getPacks=()=>0,getFreeLimit=()=>1,getCredit
     fn(draft.houses[index]);return commit(prior,draft,mustSave);
   }
   if(seeded)save();
+  function capacity(){
+    if(blocked)return {used:state.houses.filter(h=>!h.archived).length,limit:0,remaining:0,over:0,packs:0};
+    const info=creditsInfo(state,getPacks(),getFreeLimit(),getCreditAccount()),member=getMembership();
+    if(!member)return info;
+    return {...info,remaining:0,unlimited:member.lifetime===true||member.expiresAt>Date.now()};
+  }
+  function checkCapacity(additional=1){
+    if(blocked)throw Error(error);
+    if(!getMembership())return assertCredits(state,getPacks(),getFreeLimit(),getCreditAccount(),additional);
+    if(!Number.isSafeInteger(additional)||additional<0)throw Error('新增房源数量无效');
+    const info=capacity();
+    if(additional&&!info.unlimited)throw Object.assign(Error('房源点数不足，请先开通会员'),{code:'HOUSE_CAPACITY',additional});
+    return info;
+  }
+  function spend(state){
+    if(spendCreation)spendCreation();
+    else if(getMembership())checkCapacity();
+    else spendCredit(state,getPacks(),getFreeLimit(),getCreditAccount());
+  }
   return {
     get:()=>state,status:()=>({error,blocked,revision}),subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},save,change,edit,
     house:id=>state.houses.find(h=>h.id===id),
-    capacity:()=>blocked?{used:state.houses.filter(h=>!h.archived).length,limit:0,remaining:0,over:0,packs:0}:creditsInfo(state,getPacks(),getFreeLimit(),getCreditAccount()),refreshCapacity:emit,
+    capacity,checkCapacity,refreshCapacity:emit,
     bindCreditAccount(account){return change(s=>bindCredits(s,account),true);},
-    checkCapacity(additional=1){if(blocked)throw Error(error);return assertCredits(state,getPacks(),getFreeLimit(),getCreditAccount(),additional);},
-    add(name,configure=()=>{}){let id;change(s=>{if(spendCreation)spendCreation();else spendCredit(s,getPacks(),getFreeLimit(),getCreditAccount());const h=freshHouse(name,{templates:s.settings.templates,selectedTemplate:s.settings.selectedTemplate});configure(h);id=h.id;s.houses.push(h);delete s.xiaoda.intent;s.xiaoda.returnGuide=false;if(!s.xiaoda.firstHouseId&&!s.xiaoda.legacy){s.xiaoda.firstHouseId=id;}onHouseCreated(s);},true);return id;},
+    add(name,configure=()=>{}){let id;change(s=>{spend(s);const h=freshHouse(name,{templates:s.settings.templates,selectedTemplate:s.settings.selectedTemplate});configure(h);id=h.id;s.houses.push(h);delete s.xiaoda.intent;s.xiaoda.returnGuide=false;if(!s.xiaoda.firstHouseId&&!s.xiaoda.legacy){s.xiaoda.firstHouseId=id;}onHouseCreated(s);},true);return id;},
     answer(id,field,prop,value){return edit(id,h=>updateAnswer(h,field,prop,value));},
     group(id,group,operation,value){return edit(id,h=>updateGroup(h,group,operation,value));},
     archive(id,value){return change(s=>{const h=s.houses.find(h=>h.id===id);if(!h)throw Error('房源不存在');h.archived=value;},true);},
