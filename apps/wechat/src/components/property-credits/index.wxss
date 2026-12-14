@@ -19,6 +19,6 @@
 .purchase-wrap{margin-top:20px}
 .purchase{width:100%;min-height:52px;background:#4d56df;color:#fff}
 .purchase-pressed{opacity:.8}
-.purchase-wrap .purchase-disabled{opacity:1;background:#edf0f7;color:#516079}
+.purchase-wrap .purchase.purchase-disabled{opacity:1;background:#edf0f7!important;color:#516079!important}
 .restore{margin-top:14px;width:100%;min-height:44px;padding:12px;background:transparent;color:#4d56df;font-size:14px;font-weight:400}
 .error{margin-top:14px;line-height:1.5;color:#bb4149}
