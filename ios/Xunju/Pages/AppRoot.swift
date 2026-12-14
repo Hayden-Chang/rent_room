@@ -16,7 +16,19 @@ struct AppRoot: View {
                 }.padding(24)
             } else { BrandLaunchSurface() }
         }.frame(maxWidth: .infinity, maxHeight: .infinity).background(XJTheme.background)
-            .task { if workspace == nil { load() } }
+            .task(id: scenePhase) {
+                if workspace == nil { load() }
+                guard scenePhase == .active, !AppWorkspace.isBusinessTest, let workspace else { return }
+                workspace.billing.start()
+                await workspace.billing.refreshMembership()
+            }
+            .task(id: workspace?.purchaseBalance?.membership) {
+                guard let workspace, case .active(_, let end) = workspace.purchaseBalance?.membership else { return }
+                guard end > Date() else { workspace.expireMembershipIfNeeded(); return }
+                do { try await Task.sleep(for: .seconds(max(0, end.timeIntervalSinceNow))) } catch { return }
+                workspace.expireMembershipIfNeeded()
+                await workspace.billing.refreshMembership()
+            }
             .onChange(of: scenePhase) { _, phase in
                 if phase != .active { workspace?.save() }
                 if phase == .background { workspace?.currencyLocation.enterBackground() }

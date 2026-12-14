@@ -24,11 +24,11 @@ if(!process.env.WECHAT_WS_ENDPOINT||!process.env.WECHAT_ARTIFACT_DIR)throw Error
    wx.requestVirtualPayment=o=>{t.nativeCalls++;o.fail(t.mode==='known'?{errCode:-1,errMsg:'requestVirtualPayment:fail payment failed'}:{errMsg:'requestVirtualPayment:fail timeout'});};
    wx.request=o=>{
     const p=o.url.split('/api/rent-room')[1],base={packs:0,limit:1,capacity:{version:2,freeLimit:1},credits:{version:1,migrated:true,remaining:0}};let data;
-    if(p==='/catalog')data={available:true,iosAvailable:true,creditVersion:1,paymentDiagnostics:1,capacity:base.capacity,product:{id:'room_capacity_10',price:199,size:10}};
+    if(p==='/catalog')data={available:true,iosAvailable:true,creditVersion:1,paymentDiagnostics:1,capacity:base.capacity,plans:[{id:'room_member_year',plan:'year',price:2400,days:365}]};
     else if(p==='/session')data={...base,account:'a'.repeat(64),token:'t'.repeat(43)};
     else if(p==='/orders'){
      const orderId='fixture-order-'+(t.orders.length+1);t.orders.push({orderId,requestId:o.data.requestId});
-     data={...base,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData:JSON.stringify({offerId:'1450681249',buyQuantity:1,env:0,currencyType:'CNY',productId:'room_capacity_10',goodsPrice:199,outTradeNo:orderId}),paySig:'fixture-signature',signature:'fixture-user-signature'}};
+     data={...base,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData:JSON.stringify({offerId:'1450681249',buyQuantity:1,env:0,currencyType:'CNY',productId:'room_member_year',goodsPrice:2400,outTradeNo:orderId}),paySig:'fixture-signature',signature:'fixture-user-signature'}};
     }else if(p.endsWith('/diagnostics')){t.reports.push(o.data);data={receipt:o.data.eventId};}
     else if(p.startsWith('/orders/request/'))data={...base,status:'unpaid'};
     else data=base;

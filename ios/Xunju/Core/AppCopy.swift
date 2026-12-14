@@ -16,6 +16,11 @@ import SwiftUI
               let value = try? JSONDecoder().decode([String: String].self, from: data) else { return [:] }
         return value.merging([
             "房源点数": "Property credits",
+            "房源会员": "Property membership",
+            "会员购买记录无效，请恢复购买": "Invalid membership record. Restore purchases.",
+            "会员方案暂不可用，请稍后重试": "Membership plans are unavailable. Try again later.",
+            "请重新加载会员方案": "Please reload the membership plans.",
+            "房源点数不足，请先开通会员": "You’re out of credits. Choose a membership to continue.",
             "房源点数不足，请先购买房源点数": "You need more property credits to create a property.",
             "房源点数记录读取失败，请保留本机数据": "Unable to read property credits. Please keep the local data.",
             "请使用购买时的 App Store 账号恢复点数": "Restore purchases with the App Store account used to purchase credits."

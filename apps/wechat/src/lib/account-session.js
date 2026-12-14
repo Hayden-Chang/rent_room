@@ -1,7 +1,7 @@
 import {accountStorage,dataRoot,validAccountId} from './account-storage.js';
 import {createPlatform} from './platform.js';
 import {guestStorage,claimGuestRecords} from './guest-storage.js';
-import {CREDIT_VERSION,validateEntitlement} from './capacity-policy.js';
+import {CREDIT_VERSION,DEFAULT_FREE_LIMIT,validateEntitlement} from './capacity-policy.js';
 import {prepareCreditMigration,validateCreditBalance} from './credit-client.js';
 import {rememberGuestAllowance} from './guest-credit-claims.js';
 
@@ -64,7 +64,7 @@ export function createAccountSession(wx,{firstVisitExamples=false}={}) {
         remember(true);
         const migrationActive=prepareCreditMigration(fs,storage.root,next.id);
         if(storage.needsClaim)storage.claim();
-        const claimOptions={packs:identity.credentials.packs,freeLimit:identity.credentials.capacity?.freeLimit??1};
+        const claimOptions={packs:identity.credentials.packs,freeLimit:identity.credentials.capacity?.freeLimit??DEFAULT_FREE_LIMIT};
         claimGuestRecords(wx,next.id,storage.root,!previousAccount?previous.root:null,{...claimOptions,prepareOnly:true});
         let nextService;
         const makeService=credentials=>createPlatform(wx,{root:storage.root,session:credentials,migrationActive,onExpired:()=>{

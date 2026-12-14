@@ -16,7 +16,7 @@ async function until(read,predicate){for(let n=0;n<80;n++){const value=await rea
  try{
   await step('mock backend',async()=>{
    await mini.mockWxMethod('login',{code:'credits-ui-fixture'});
-   await mini.mockWxMethod('request',{statusCode:200,data:{account:'a'.repeat(64),token:'t'.repeat(43),packs:1,limit:12,capacity:{version:2,freeLimit:2},credits:{version:1,migrated:true,remaining:7},creditVersion:1,available:false}});
+   await mini.mockWxMethod('request',{statusCode:200,data:{account:'a'.repeat(64),token:'t'.repeat(43),packs:1,limit:12,capacity:{version:2,freeLimit:2},credits:{version:1,migrated:true,remaining:2},creditVersion:1,available:false}});
   });
   assert.equal(await step('prepare isolated records',()=>evaluate(function(){
    try{
@@ -32,7 +32,7 @@ async function until(read,predicate){for(let n=0;n<80;n++){const value=await rea
    getApp().service.store.change(state=>{state.xiaoda.setup='done';state.xiaoda.enabled=false;state.xiaoda.feedback='done';});
    wx.reLaunch({url:'/pages/capacity/index'});return true;
   }));
-  assert.equal((await step('wait for production page',()=>until(pageData,d=>d?.authenticated&&d.remaining===7))).remaining,7);
+  assert.equal((await step('wait for production page',()=>until(pageData,d=>d?.authenticated&&d.remaining===2))).remaining,2);
   console.log('Page ready',await pageData());
   await step('capture page before query',()=>capture('credits-wechat-page-before-query'));
   await step('wait for component',()=>until(()=>evaluate(function(){
@@ -45,17 +45,17 @@ async function until(read,predicate){for(let n=0;n<80;n++){const value=await rea
   const page=await step('read page for real taps',()=>mini.currentPage());
   const component=await step('find component',()=>page.$('#property-credits'));
   const buy=await step('find purchase button',()=>component.$('.purchase'));
-  assert.equal(await step('read price',()=>buy.text()),'¥1.99 购买 10 点');
+  assert.equal(await step('read price',()=>buy.text()),'开通年会员');
   await step('tap unavailable purchase',()=>buy.tap());
   await step('wait for purchase result',()=>until(pageData,d=>d&&!d.busy&&!!d.error));
   await step('capture failed purchase',()=>capture('credits-wechat-unavailable'));
   const restore=await step('find refresh',()=>component.$('.restore'));
   await step('tap refresh credits',()=>restore.tap());
   await step('wait for refresh',()=>until(pageData,d=>d&&!d.busy&&!d.error));
-  assert.equal(await evaluate(function(){return getApp().service.store.capacity().remaining;}),7);
+  assert.equal(await evaluate(function(){return getApp().service.store.capacity().remaining;}),2);
   await step('capture restored balance',()=>capture('credits-wechat-restored'));
   await step('open settings',()=>mini.switchTab('/pages/settings/index'));
   await step('capture settings',()=>capture('credits-wechat-settings'));
-  fs.writeFileSync(path.join(output,'credits-business-scope.json'),JSON.stringify({productionPage:true,rendered:true,realTaps:['purchase-unavailable','refresh'],identity:'mock',payment:'not invoked',remaining:7},null,2));
+  fs.writeFileSync(path.join(output,'credits-business-scope.json'),JSON.stringify({productionPage:true,rendered:true,realTaps:['purchase-unavailable','refresh'],identity:'mock',payment:'not invoked',remaining:2},null,2));
  }finally{mini.disconnect();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

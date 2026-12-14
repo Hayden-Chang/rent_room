@@ -1,9 +1,9 @@
 import {paymentDiagnostic,paymentFailed,paymentCancelled} from './payment-diagnostics.js';
 import {HOUSE_PACK} from './capacity.js';
+import {plans,matchesCatalog,membershipInfo} from './membership.js';
 import {CREDIT_VERSION,DEFAULT_FREE_LIMIT,policyFreeLimit,validateEntitlement} from './capacity-policy.js';
 import {validateCreditBalance} from './credit-client.js';
 
-// Purchase state is separate from house backups. Only the server grants packs.
 export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=>null,write=()=>{},readPolicy=()=>null,writePolicy=()=>{},onChange=()=>{},supported=()=>true,platform=()=>'unknown',device=()=>({}),confirmRetry=async()=>false,wait=ms=>new Promise(r=>setTimeout(r,ms))}={}) {
   let cached={packs:0,pending:null},freeLimit=DEFAULT_FREE_LIMIT,refreshTask=null,rulesTask=null,busy=false,available=false,credits=session?.credits?validateCreditBalance(session.credits):null;
   try{const saved=JSON.parse(readPolicy()||'null');if(saved?.url===url)freeLimit=policyFreeLimit(saved.capacity);}catch{}
@@ -49,7 +49,7 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
     const work=requestTask.catch(()=>{}).then(()=>send(...args));requestTask=work;return work;
   }
   async function send(path,method='GET',data,authenticated=true) {
-    if(!url)throw Error('房源包暂未开放购买，请稍后再试');
+    if(!url)throw Error('会员暂未开放购买，请稍后再试');
     if(authenticated&&!session?.token)throw Error('请重新登录微信后重试');
     const token=authenticated?session.token:'';
     const response=await api('request',{url:url+path,method,data,timeout:12000,header:{'content-type':'application/json','x-rent-room-capacity-version':CREDIT_VERSION,...(token?{Authorization:'Bearer '+token}:{})}});
@@ -71,7 +71,7 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       const result=await request('/catalog','GET',undefined,false);
       acceptPolicy(result.capacity);
       diagnosticsEnabled=result.paymentDiagnostics===1;void flushDiagnostics();
-      available=result.creditVersion===1&&!!result.available&&(platform()!=='ios'||!!result.iosAvailable)&&result.product?.id===HOUSE_PACK.id&&result.product?.price===HOUSE_PACK.price&&result.product?.size===HOUSE_PACK.size;
+      available=result.creditVersion===1&&!!result.available&&(platform()!=='ios'||!!result.iosAvailable)&&plans.every(item=>matchesCatalog(result,item));
       return result;
     })().finally(()=>{rulesTask=null;});return rulesTask;
   }
@@ -93,8 +93,10 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       if(session){accept(await request('/entitlements'));await orderState();}return snapshot();})().finally(()=>{refreshTask=null;});
     return refreshTask;
   }
-  async function purchase(){
+  async function purchase(plan='year'){
     if(busy)throw Error('正在处理购买，请稍候');
+    const selected=plans.find(item=>item.plan===plan);
+    if(!selected)throw Error('请选择有效的会员方案');
     busy=true;
     try{
       // Finish an older background refresh before checkout; its response must
@@ -104,9 +106,9 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       if(!supported())throw Error('当前微信版本暂不支持购买，请更新微信后重试');
       const product=await catalog();
       if(product.creditVersion!==1)throw Error('房源点数服务暂未就绪，请稍后再试');
-      if(!product.available)throw Error('房源包暂未开放购买，请稍后再试');
+      if(!product.available)throw Error('会员暂未开放购买，请稍后再试');
       if(platform()==='ios'&&!product.iosAvailable)throw Error('当前暂不支持在 iPhone 上购买，请稍后再试');
-      if(product.product?.id!==HOUSE_PACK.id||product.product?.price!==HOUSE_PACK.price||product.product?.size!==HOUSE_PACK.size)throw Error('房源包信息已更新，请稍后重试');
+      if(!matchesCatalog(product,selected))throw Error('会员方案已更新，请刷新后重试');
       const old=await orderState();
       if(old?.status==='paid')return snapshot();
       if(cached.pending&&old&&['pending','unpaid'].includes(old.status)){
@@ -120,15 +122,16 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
           report('retry_confirmed');cached.pending=null;persist();
         }
       }
+      if(membershipInfo(credits).unlimited)throw Error('会员已开通，请刷新会员状态');
       cached.pending={requestId:'cp'+Date.now().toString(36)+Math.random().toString(36).slice(2,14)};persist();
-      const order=await request('/orders','POST',{requestId:cached.pending.requestId,productId:HOUSE_PACK.id,platform:platform()});
+      const order=await request('/orders','POST',{requestId:cached.pending.requestId,productId:selected.id,platform:platform()});
       if(order.capacity!==undefined)accept(order);
       if(order.status==='paid'){accept(order);cached.pending=null;persist();return snapshot();}
       const p=order.payment;
       if(!p||p.mode!=='short_series_goods'||typeof p.signData!=='string'||!p.paySig||!p.signature)throw Error('支付信息无效，请稍后重试');
       let signed;
       try{signed=JSON.parse(p.signData);}catch{throw Error('支付信息无效，请稍后重试');}
-      if(signed.offerId!==HOUSE_PACK.offerId||signed.goodsPrice!==HOUSE_PACK.price||signed.buyQuantity!==1||signed.productId!==HOUSE_PACK.id||signed.currencyType!=='CNY'||signed.env!==0||signed.outTradeNo!==order.orderId)throw Error('支付金额或商品不一致，已取消本次购买');
+      if(signed.offerId!==HOUSE_PACK.offerId||signed.goodsPrice!==selected.price||signed.buyQuantity!==1||signed.productId!==selected.id||signed.currencyType!=='CNY'||signed.env!==0||signed.outTradeNo!==order.orderId)throw Error('支付金额或商品不一致，已取消本次购买');
       let failure;const started=Date.now();report('native_start');
       try{await api('requestVirtualPayment',{mode:p.mode,signData:p.signData,paySig:p.paySig,signature:p.signature});}catch(error){failure=error;}
       report(failure?'native_fail':'native_success',failure||{},Date.now()-started);
@@ -138,7 +141,7 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       for(let n=0;n<(failure?1:4);n++){
         const result=await orderState();
         if(result?.status==='paid')return snapshot();
-        if(result?.status==='refunded')throw Error('该订单已退款，房源点数未增加');
+        if(result?.status==='refunded')throw Error('该订单已退款，会员未开通');
         if(n<3&&!failure)await wait(600);
       }
       if(failure)throw failure;

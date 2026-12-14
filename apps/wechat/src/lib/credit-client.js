@@ -2,6 +2,12 @@ import {uid,validateState} from './model.js';
 
 export function validateCreditBalance(value) {
   if(!value||value.version!==1||typeof value.migrated!=='boolean'||value.migrated&&(!Number.isSafeInteger(value.remaining)||value.remaining<0))throw Error('房源点数暂时无法确认，请稍后重试');
+  const member=value.membership;
+  if(member!==undefined||value.unlimited!==undefined){
+    const valid=member?.plan==='expired'||member?.plan==='lifetime'&&typeof member.legacy==='boolean'||
+      ['week','year'].includes(member?.plan)&&Number.isSafeInteger(member.expiresAt)&&member.expiresAt>0&&member.expiresAt<8640000000000;
+    if(!valid||!value.migrated||value.remaining!==0||value.freeRemaining!==0||value.unlimited!==(member.plan!=='expired'))throw Error('会员状态暂时无法确认，请刷新后重试');
+  }
   return {...value};
 }
 

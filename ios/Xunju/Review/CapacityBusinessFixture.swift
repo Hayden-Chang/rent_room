@@ -8,7 +8,7 @@ enum CapacityBusinessFixture {
     static func mode(arguments: [String] = ProcessInfo.processInfo.arguments) -> String? {
         guard let test = arguments.firstIndex(of: "--business-test"), arguments.indices.contains(test + 1), UUID(uuidString: arguments[test + 1]) != nil,
               let index = arguments.firstIndex(of: "--capacity-business-fixture"), arguments.indices.contains(index + 1),
-              ["pending", "refund", "unavailable", "zero", "success"].contains(arguments[index + 1]) else { return nil }
+              ["pending", "refund", "unavailable", "zero", "success", "legacy", "expired"].contains(arguments[index + 1]) else { return nil }
         return arguments[index + 1]
     }
     static func suppressesSystemReview(arguments: [String] = ProcessInfo.processInfo.arguments) -> Bool {
@@ -41,18 +41,23 @@ enum CapacityBusinessFixture {
     init(root: URL, mode: String) throws {
         file = root.appending(path: "fixture-apple-history.json"); self.mode = mode
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
-        if mode == "refund", !FileManager.default.fileExists(atPath: file.path) { try save([transaction]) }
+        if ["refund", "legacy", "expired"].contains(mode), !FileManager.default.fileExists(atPath: file.path) { try save([transaction]) }
     }
-    var transaction: CapacityTransaction {
-        CapacityTransaction(id: "10001", productID: PurchaseLedger.productID, accountToken: nil,
-            environment: "Sandbox", appTransactionID: CapacityBusinessFixture.identity.appTransactionID, purchaseDate: Date())
+    var transaction: CapacityTransaction { record(.year) }
+    private func record(_ plan: MembershipPlan) -> CapacityTransaction {
+        let start = mode == "expired" ? Date().addingTimeInterval(-366 * 86400) : Date()
+        let duration: TimeInterval = plan == .week ? 7 * 86400 : 365 * 86400
+        return CapacityTransaction(id: "10001", productID: mode == "legacy" ? PurchaseLedger.productID : plan.productID, accountToken: nil,
+            environment: "Sandbox", appTransactionID: CapacityBusinessFixture.identity.appTransactionID, purchaseDate: start,
+            expirationDate: mode == "legacy" || plan == .lifetime ? nil : start.addingTimeInterval(duration))
     }
     func product(_ id: String) throws -> CapacityProduct {
-        if mode == "unavailable" { throw CoreFailure(message: "房源包暂未开放购买，请稍后再试") }
-        return CapacityProduct(id: id, displayPrice: "¥9.90")
+        guard mode != "unavailable", let plan = MembershipPlan(productID: id) else { throw CoreFailure(message: "会员方案暂不可用，请稍后重试") }
+        return CapacityProduct(id: id, displayPrice: plan == .week ? "¥6" : plan == .year ? "¥24" : "¥48")
     }
     func purchase(_ product: CapacityProduct, accountToken: UUID) throws -> CapacityPurchaseResult {
-        if mode == "refund" { return .cancelled }
+        guard mode != "refund", let plan = MembershipPlan(productID: product.id) else { return .cancelled }
+        let transaction = record(plan)
         try save([transaction])
         return mode == "pending" ? .pending : .verified(transaction)
     }

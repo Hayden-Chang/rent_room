@@ -15,7 +15,7 @@ function harness(m=accountWx()){
 const loginMaskVisible=()=>fs.readFileSync('dist/pages/home/index.wxml','utf8').includes('login-mask');
 it('creates a local free store without requesting identity before an explicit login',async()=>{
   const h=harness(),p=h.page('home');h.app.onShow();p.onLoad();p.onShow();
-  expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);expect(h.m.calls.every(c=>c.url?.endsWith('/catalog'))).toBe(true);expect(p.data.accountReady).toBe(true);
+  expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);expect(h.m.calls.every(c=>c.url?.endsWith('/catalog'))).toBe(true);expect(p.data.accountReady).toBe(true);
   await h.app.auth.login();expect(h.app.auth.isAuthenticated()).toBe(true);expect(p.data.accountReady).toBe(true);expect(p.data.houses).toEqual([]);expect(h.m.routes.filter(url=>url!=='/pages/welcome/index')).toEqual([]);
   expect(h.m.calls.find(c=>c.url?.endsWith('/session'))).toEqual({url:'https://login.example.com/api/rent-room/session',method:'POST',data:{code:'test-one-time-code'}});
 });
@@ -24,12 +24,12 @@ it('creates a local free store without requesting identity before an explicit lo
 it('shows failure and prevents duplicate login while retaining free local access',async()=>{
   const h=harness(),p=h.page('home');p.onLoad();let reject;h.m.respond(()=>new Promise((_,r)=>{reject=r;}));
   const first=h.app.auth.login(),duplicate=h.app.auth.login();for(let n=0;!reject&&n<20;n++)await Promise.resolve();expect(reject).toBeTypeOf('function');expect(h.m.calls.filter(c=>c.url)).toHaveLength(1);reject(Error('网络不可用'));await Promise.all([first,duplicate]);
-  expect(h.app.auth.snapshot().error).toContain('网络');expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);h.m.respond(null);await h.app.auth.login();expect(h.app.service).toBeTruthy();
+  expect(h.app.auth.snapshot().error).toContain('网络');expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);h.m.respond(null);await h.app.auth.login();expect(h.app.service).toBeTruthy();
 });
 it('times out a hanging login and ignores its late result',async()=>{
   vi.useFakeTimers();const h=harness();let resolve;h.m.respond(()=>new Promise(r=>{resolve=r;}));const login=h.app.auth.login();
   await vi.advanceTimersByTimeAsync(15001);expect(await login).toBe(false);resolve({statusCode:200,data:{account:A,token:'t'.repeat(43),packs:0,limit:1}});await Promise.resolve();
-  expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);expect(h.app.auth.snapshot().error).toContain('超时');
+  expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);expect(h.app.auth.snapshot().error).toContain('超时');
 });
 it('restores only after checking the current WeChat identity and separates two accounts',async()=>{
   const h=harness();await h.app.auth.login();const id=await h.app.service.createHouse('仅 A 可见'),aRoot=h.app.service.root;
@@ -65,8 +65,8 @@ it('leaves unowned records intact when identity or backup creation fails',async(
   m.failDisk(false);expect(await h.app.auth.login()).toBe(true);expect(h.app.service.store.get().houses[0].name).toBe('旧记录');
 });
 it('does not accept a malformed identity or a late login after logout',async()=>{
-  const h=harness();h.m.identity('../bad');expect(await h.app.auth.login()).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);
-  let resolve;h.m.respond(()=>new Promise(r=>{resolve=r;}));const login=h.app.auth.login();await Promise.resolve();await Promise.resolve();h.app.auth.logout();resolve({statusCode:200,data:{account:A,token:'t'.repeat(43),packs:0,limit:1}});await login;expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);
+  const h=harness();h.m.identity('../bad');expect(await h.app.auth.login()).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);
+  let resolve;h.m.respond(()=>new Promise(r=>{resolve=r;}));const login=h.app.auth.login();await Promise.resolve();await Promise.resolve();h.app.auth.logout();resolve({statusCode:200,data:{account:A,token:'t'.repeat(43),packs:0,limit:1}});await login;expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);
 });
 it('blocks stale page events after an explicit account change',async()=>{
   const h=harness();await h.app.auth.login();const p=h.page('archive');p.onLoad();p.onShow();p.onHide();h.m.identity(B);h.app.auth.login();
@@ -96,13 +96,13 @@ it('keeps a foreground return from photo/file pickers within the authenticated s
 it('never calls the backend when WeChat does not issue a login code',async()=>{
   for(const mode of ['cancel','empty']){
     const h=harness();h.m.wx.login=options=>mode==='cancel'?options.fail({errMsg:'cancel'}):options.success({});
-    expect(await h.app.auth.login()).toBe(false);expect(h.m.calls.some(c=>c.url)).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);
+    expect(await h.app.auth.login()).toBe(false);expect(h.m.calls.some(c=>c.url)).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);
   }
 });
 it('rejects backend errors even if their body contains an account identifier',async()=>{
   for(const statusCode of [401,403,429,500]){
     const h=harness();h.m.respond(()=>Promise.resolve({statusCode,data:{account:A,token:'t'.repeat(43),packs:0,limit:1}}));
-    expect(await h.app.auth.login()).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);
+    expect(await h.app.auth.login()).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);
   }
 });
 
@@ -135,7 +135,7 @@ it('expired bearer tokens return to login without erasing saved records or start
 });
 it('rejects a login response without a valid token or consistent capacity',async()=>{
   for(const data of [{account:A,packs:0,limit:1},{account:A,token:'t'.repeat(43),packs:1,limit:1},{account:A,token:'t'.repeat(43),packs:-1,limit:-8}]){
-    const h=harness();h.m.respond(()=>({statusCode:200,data}));expect(await h.app.auth.login()).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(1);
+    const h=harness();h.m.respond(()=>({statusCode:200,data}));expect(await h.app.auth.login()).toBe(false);expect(h.app.auth.isAuthenticated()).toBe(false);expect(h.app.service.store.capacity().limit).toBe(2);
   }
 });
 it('ignores entitlement responses that finish after logout',async()=>{
@@ -237,9 +237,9 @@ it('wires payment device diagnostics and the cautious retry modal through the au
  h.m.wx.canIUse=()=>true;h.m.wx.requestVirtualPayment=o=>o.fail({errCode:-5,errMsg:'requestVirtualPayment:fail unknown'});
  h.m.respond(o=>{
   const data=h.m.defaultResponse(o).data;
-  if(o.url.endsWith('/catalog'))return {statusCode:200,data:{...data,available:true,paymentDiagnostics:1,product:{id:'room_capacity_10',price:199,size:10}}};
+  if(o.url.endsWith('/catalog'))return {statusCode:200,data:{...data,available:true,paymentDiagnostics:1,plans:[{id:'room_member_year',plan:'year',price:2400,days:365}]}};
   if(o.url.endsWith('/diagnostics'))return {statusCode:200,data:{receipt:o.data.eventId}};
-  if(o.url.endsWith('/orders')){const orderId='fixture-'+(++orders);return {statusCode:200,data:{...data,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData:JSON.stringify({offerId:'1450681249',goodsPrice:199,buyQuantity:1,productId:'room_capacity_10',currencyType:'CNY',env:0,outTradeNo:orderId}),paySig:'fixture',signature:'fixture'}}};}
+  if(o.url.endsWith('/orders')){const orderId='fixture-'+(++orders);return {statusCode:200,data:{...data,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData:JSON.stringify({offerId:'1450681249',goodsPrice:2400,buyQuantity:1,productId:'room_member_year',currencyType:'CNY',env:0,outTradeNo:orderId}),paySig:'fixture',signature:'fixture'}}};}
   if(o.url.includes('/orders/request/'))return {statusCode:200,data:{...data,status:'unpaid'}};
   return {statusCode:200,data};
  });

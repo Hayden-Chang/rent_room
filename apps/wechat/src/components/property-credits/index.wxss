@@ -1,16 +1,24 @@
 :host{display:block}
-.credits{max-width:480px;margin:0 auto;color:#1c2638;font-size:15px}
-.summary{padding:24px 0 16px;text-align:center}
-.summary-title{font-size:15px;line-height:1.5;color:#667187}
-.balance{margin-top:12px;font-size:64px;font-weight:700;line-height:1.2;color:#4d56df;overflow-wrap:anywhere}
-.balance text{margin-left:8px;font-size:17px;font-weight:400;color:#667187}
-.purchase-wrap{margin-top:24px;padding:0 20px}
-.rules{margin-top:20px;color:#667187;line-height:1.5}
-button{box-sizing:border-box;font-size:17px;font-weight:600;line-height:1.5;padding:14px 12px;border:0;border-radius:14px}
+.credits{max-width:480px;margin:0 auto;color:#1c2638;font-size:15px;line-height:1.45}
+.summary{padding:20px;position:relative;overflow:hidden;border-radius:20px;background:linear-gradient(135deg,#eceeff,#f5f7fb)}
+.infinity{position:absolute;right:-3px;top:-28px;font-size:116px;font-weight:700;line-height:1.5;transform:rotate(-15deg);color:rgba(77,86,223,.10)}
+.summary-title{font-weight:600;color:#4d56df}
+.balance{position:relative;margin:8px 0;font-size:36px;font-weight:700;line-height:1.2}
+.balance text{font-size:17px}
+.rules,.detail{color:#667187}
+.title{margin:20px 0 12px;font-weight:600;font-size:17px}
+button{box-sizing:border-box;font-size:17px;font-weight:600;line-height:1.45;padding:14px 12px;border:0;border-radius:15px}
 button::after{border:0}
+.plan{width:100%;display:flex;align-items:center;text-align:left;padding:11px 16px;border:1px solid #e5e9f1;color:#1c2638;background:white;margin-bottom:10px}
+.radio{border:1.5px solid #667187;border-radius:50%;width:18px;height:18px;color:#fff;font-size:14px;line-height:18px;text-align:center;margin-right:12px}
+.selected{background:#eceeff;border-color:#4d56df;box-shadow:inset 0 0 0 .5px #4d56df}
+.selected .radio{border-color:#4d56df;background:#4d56df}
+.description{flex:1}
+.detail{margin-top:2px;font-size:12px;font-weight:400}
+.price{font-size:20px}
+.purchase-wrap{margin-top:20px}
 .purchase{width:100%;min-height:52px;background:#4d56df;color:#fff}
 .purchase-pressed{opacity:.8}
 .purchase[disabled]{opacity:.45;background:#4d56df;color:#fff}
-.restore{margin-top:24px;width:100%;min-height:44px;padding:12px;background:transparent;color:#667187;font-size:15px;font-weight:400}
-.error{margin-top:24px;line-height:1.5}
-.error{color:#bb4149}
+.restore{margin-top:14px;width:100%;min-height:44px;padding:12px;background:transparent;color:#4d56df;font-size:14px;font-weight:400}
+.error{margin-top:14px;line-height:1.5;color:#bb4149}

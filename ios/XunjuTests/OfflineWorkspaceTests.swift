@@ -26,7 +26,7 @@ private actor OfflineCallCounter: MapTransport {
         XCTAssertEqual(second.store.house(id)["answers"]["f1_6"]["value"].string, "1800")
         XCTAssertNil(second.session); XCTAssertNil(storefront.receive)
         let calls = await counter.count; XCTAssertEqual(calls, 0)
-        XCTAssertNil(second.billing.product); XCTAssertEqual(storefront.purchases, 0)
+        XCTAssertTrue(second.billing.products.isEmpty); XCTAssertEqual(storefront.purchases, 0)
     }
     func testExpiredLegacyAccountKeepsOriginalMediaDirectoryAndNeedsNoKeychainAfterMigration() throws {
         let root = root(), keychain = VolatileSessionStorage(), scopes = try LocalIdentityScopes(root: root)
