@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import PostHog
 
 struct CommuteEndpointRow: View {
     let origin: Bool
@@ -73,6 +74,7 @@ struct CommuteRouteMap: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity).padding(24)
             }
         }.frame(height: 240).background(XJTheme.soft).clipShape(RoundedRectangle(cornerRadius: 14))
+            .postHogMask()
             .accessibilityIdentifier("route.map")
     }
 }

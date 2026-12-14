@@ -30,6 +30,7 @@ struct LocalSettingsSurface: View {
     let archived: Int
     let workplace: String
     let version: String
+    var replay: ReplaySession?
     @Binding var onboarding: Bool
     let action: (LocalSettingsAction) -> Void
     let openLegal: (LegalPage) -> Void
@@ -50,6 +51,9 @@ struct LocalSettingsSurface: View {
             AppText("数据与备份").font(.system(size: 16, weight: .semibold)).padding(.top, 8)
             XJCard(verticalPadding: 4) { VStack(spacing: 0) { row(.importFile); row(.export) } }
             XJCard(verticalPadding: 4) { row(.permissions, showsDivider: false) }
+            if let replay, replay.isAvailable {
+                XJCard(verticalPadding: 4) { SessionReplaySettingsRow(session: replay) }
+            }
             XJCard(verticalPadding: 4) { VStack(spacing: 0) { row(.feedback); AppStoreReviewRow(appID: AppStoreReview.appID) } }
             XJCard(verticalPadding: 4) {
                 VStack(spacing: 0) {

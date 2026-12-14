@@ -10,7 +10,7 @@ let replay;
 if (projectToken || host) {
   if (!/^phc_[A-Za-z0-9_-]+$/.test(projectToken)) throw Error('Expected a public PostHog project token (phc_).');
   const url = URL.parse(host);
-  if (url?.protocol !== 'https:' || url.username || url.password || url.search || url.hash)
+  if (!/^https:\/\//i.test(host) || url?.protocol !== 'https:' || !url.hostname || url.username || url.password || url.search || url.hash)
     throw Error('Expected an HTTPS PostHog ingestion host.');
   replay = {projectToken, host: url.href.replace(/\/$/, '')};
 }

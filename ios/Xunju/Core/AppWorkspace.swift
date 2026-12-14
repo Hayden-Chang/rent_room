@@ -13,6 +13,7 @@ extension SessionKeychain: SessionStorage {}
 final class AppWorkspace {
     let regional: RegionalSettingsModel
     let currencyLocation: CurrencyLocationFlow
+    let replay: ReplaySession
     let scopes: LocalIdentityScopes
     private(set) var store: NativeStore
     private(set) var session: LocalSession?
@@ -32,6 +33,11 @@ final class AppWorkspace {
         let firstVisit = firstVisitExamples && !FileManager.default.fileExists(atPath: root.path)
         let regional = RegionalSettingsModel(defaults: regionalDefaults ?? (Self.isBusinessTest ? UserDefaults(suiteName: "regional-business." + root.lastPathComponent)! : .standard))
         self.regional = regional
+        #if DEBUG
+        replay = Self.isBusinessTest ? LocalReplayTransport.businessSession(root: root) : ReplaySession()
+        #else
+        replay = ReplaySession()
+        #endif
         currencyLocation = CurrencyLocationFlow(settings: regional, locator: countryLocator ?? SystemCountryLocation())
         self.keychain = keychain
         self.mapTransport = mapTransport; self.mapKey = mapKey
@@ -92,6 +98,11 @@ final class AppWorkspace {
         if let cached, cached.membership != nil {
             try store.call("restoreMembership", ["value": cached.membershipContext])
         }
+    }
+
+    var canOfferUsageSharing: Bool {
+        error.isEmpty && store.status.error.isEmpty && !store.status.blocked
+            && !currencyLocation.showsPrompt && !currencyLocation.showsManualSelection && !currencyLocation.busy
     }
 
     var membershipStatus: MembershipStatus {

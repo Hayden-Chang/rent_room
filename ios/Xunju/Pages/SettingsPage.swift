@@ -16,6 +16,7 @@ struct SettingsPage: View {
                 LocalSettingsSurface(remaining: workspace.store.capacity.remaining, unlimited: workspace.membershipStatus.unlimited,
                     archived: workspace.store.archivedHouses.count, workplace: workspace.store.state["settings"]["workplace"].string,
                     version: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0",
+                    replay: workspace.replay,
                     onboarding: Binding(get: { workspace.store.state["xiaoda"]["enabled"].bool }, set: { value in
                         workspace.perform { try workspace.store.call("settings", ["property": .string("onboarding"), "value": .bool(value)]) }
                     }), action: act, openLegal: { openURL($0.url) })

@@ -132,6 +132,7 @@ private struct WorkspaceRoot: View {
                         } }
                 }
             }
+            .modifier(ReplayLifecycle(session: workspace.replay))
     }
 }
 

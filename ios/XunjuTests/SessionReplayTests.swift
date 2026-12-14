@@ -8,10 +8,10 @@ final class SessionReplayTests: XCTestCase {
         let legacy = try JSONDecoder().decode(NativeConfiguration.self, from: data)
         XCTAssertEqual(legacy.tiandituKey, "map")
         XCTAssertNil(legacy.replay)
-        for token in ["", "phc_", "phx_personal"] {
+        for token in ["", "phc_", "phx_personal", "phc_bad key"] {
             XCTAssertNil(ReplayProject(projectToken: token, host: "https://example.invalid").configuration())
         }
-        for host in ["", "http://example.invalid", "https://name@example.invalid", "https://example.invalid/?key=a"] {
+        for host in ["", "https:///path", "http://example.invalid", "https://name@example.invalid", "https://example.invalid/?key=a"] {
             XCTAssertNil(ReplayProject(projectToken: "phc_test", host: host).configuration())
         }
     }
@@ -30,6 +30,7 @@ final class SessionReplayTests: XCTestCase {
         XCTAssertFalse(config.sessionReplayConfig.captureNetworkTelemetry)
         XCTAssertFalse(config.sessionReplayConfig.captureLogs)
         XCTAssertTrue(config.personProfiles == .never)
+        XCTAssertFalse(config.setDefaultPersonProperties)
         XCTAssertTrue(config.disableGeoIp)
         XCTAssertFalse(config.captureScreenViews || config.captureApplicationLifecycleEvents)
         XCTAssertFalse(config.captureElementInteractions || config.captureSwiftUIElementInteractions)
@@ -57,11 +58,13 @@ final class SessionReplayTests: XCTestCase {
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         let unconfigured = ReplaySession(defaults: defaults) { nil }
+        XCTAssertFalse(unconfigured.isAvailable)
         unconfigured.offerSharingOnLaunch(canPresent: true)
         XCTAssertFalse(unconfigured.showsLaunchPrompt)
 
         let project = ReplayProject(projectToken: "phc_test", host: "https://replay.invalid")
         let session = ReplaySession(defaults: defaults) { project.configuration() }
+        XCTAssertTrue(session.isAvailable)
         session.offerSharingOnLaunch(canPresent: false)
         XCTAssertFalse(session.showsLaunchPrompt)
         session.offerSharingOnLaunch(canPresent: true)
@@ -81,7 +84,7 @@ final class SessionReplayTests: XCTestCase {
     #if DEBUG
     func testReviewRequiresExplicitReplayRoute() {
         XCTAssertNil(ReviewSurface.parse(["--replay-example"]))
-        XCTAssertNil(ReviewSurface.parse(["--replay-launch", UUID().uuidString]))
+        XCTAssertNil(ReviewSurface.parse(["--replay-fixture"]))
         XCTAssertNil(ReviewSurface.parse(["--component-review", "replay"]))
         XCTAssertEqual(ReviewSurface.parse(["--component-review", "session-replay"]), .sessionReplay)
     }

@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import PostHog
 
 struct MediaTile: Identifiable, Equatable {
     enum Kind: String { case image, video }
@@ -129,7 +130,7 @@ struct InlineMediaVideo: View {
         _player = State(initialValue: url.map(AVPlayer.init(url:)))
     }
     var body: some View {
-        VideoPlayer(player: player).frame(height: 190).background(.black)
+        VideoPlayer(player: player).frame(height: 190).background(.black).postHogMask()
             .onDisappear { player?.pause() }
             .onChange(of: url) { _, value in player?.pause(); player = value.map(AVPlayer.init(url:)) }
     }

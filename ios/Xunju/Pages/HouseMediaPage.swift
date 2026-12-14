@@ -2,6 +2,7 @@ import SwiftUI
 import PhotosUI
 import UniformTypeIdentifiers
 import AVKit
+import PostHog
 
 struct HouseMediaPage: View {
     let workspace: AppWorkspace
@@ -103,6 +104,7 @@ struct MediaPickerSheet: View {
                     case .failure(let failure): error = failure.localizedDescription
                     }
                 }
+                .postHogMask()
                 .ignoresSafeArea()
                 .presentationBackground(.black)
                 .accessibilityIdentifier("media.camera")
@@ -217,8 +219,8 @@ private struct MediaDetailPage: View {
             ScrollView {
                 VStack(spacing: 16) {
                     if let url = try? LocalMediaFiles.file(media["path"].string, in: workspace.store.records.directory) {
-                        if media["type"].string == "video" { VideoPlayer(player: AVPlayer(url: url)).frame(height: 320) }
-                        else if let image = UIImage(contentsOfFile: url.path) { Image(uiImage: image).resizable().scaledToFit() }
+                        if media["type"].string == "video" { VideoPlayer(player: AVPlayer(url: url)).frame(height: 320).postHogMask() }
+                        else if let image = UIImage(contentsOfFile: url.path) { Image(uiImage: image).resizable().scaledToFit().postHogMask() }
                     }
                     Text(verbatim: media["caption"].string).font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
                     if !readonly {

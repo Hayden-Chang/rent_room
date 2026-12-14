@@ -7,12 +7,13 @@ struct ReplayProject: Decodable {
     let host: String
 
     func configuration() -> PostHogConfig? {
-        guard projectToken.hasPrefix("phc_"), projectToken.count > 4,
-              let url = URL(string: host), url.scheme == "https", url.host != nil,
+        guard projectToken.wholeMatch(of: /phc_[A-Za-z0-9_-]+/) != nil,
+              let url = URL(string: host), url.scheme == "https", url.host?.isEmpty == false,
               url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { return nil }
 
         let config = PostHogConfig(projectToken: projectToken, host: host)
         config.personProfiles = .never
+        config.setDefaultPersonProperties = false
         config.disableGeoIp = true
         config.surveys = false
         config.preloadFeatureFlags = false
@@ -44,6 +45,7 @@ final class ReplaySession {
     private static let promptKey = "usage-sharing.launch-prompt-shown"
     private let defaults: UserDefaults
     private let makeConfiguration: () -> PostHogConfig?
+    @ObservationIgnored private(set) lazy var isAvailable = makeConfiguration() != nil
     private var sdk: PostHogSDK?
     var showsLaunchPrompt = false
 
@@ -59,8 +61,7 @@ final class ReplaySession {
 
     // Remember only that the prompt was shown. Never restore consent on launch.
     func offerSharingOnLaunch(canPresent: Bool) {
-        guard canPresent, !enabled, !defaults.bool(forKey: Self.promptKey),
-              makeConfiguration() != nil else { return }
+        guard canPresent, !enabled, !defaults.bool(forKey: Self.promptKey), isAvailable else { return }
         defaults.set(true, forKey: Self.promptKey)
         showsLaunchPrompt = true
     }

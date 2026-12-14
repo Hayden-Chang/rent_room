@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import PostHog
 
 // Native MapKit / Core Location coordinates are WGS84. The canonical bridge
 // converts at the stored GCJ02 boundary; views never perform coordinate math.
@@ -99,7 +100,7 @@ struct PlacePickerSurface: View {
                             reviewCameraChanged?(context.camera.distance)
                             #endif
                             if !readonly { moved(GeographicPoint(latitude: context.region.center.latitude, longitude: context.region.center.longitude)) }
-                        }.accessibilityIdentifier("place.map")
+                        }.postHogMask().accessibilityIdentifier("place.map")
                     AppText("●").font(.system(size: 22)).foregroundStyle(XJTheme.primary)
                         .frame(width: 24, height: 24).background(.white).clipShape(Circle())
                         .frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false).accessibilityHidden(true)

@@ -69,13 +69,23 @@ final class SessionReplayUITests: XCTestCase {
         capture("replay-06-english-return", app)
     }
 
-    private func launchForFirstVisit(english: Bool = false) -> XCUIApplication {
+    private func launchApp(english: Bool = false, returning: Bool = false, configured: Bool = true) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--component-review", "session-replay", "--replay-launch", UUID().uuidString]
-        if english { app.launchArguments.append("--replay-english") }
+        app.launchArguments = ["--business-test", UUID().uuidString,
+            "-AppleLanguages", english ? "(en)" : "(zh-Hans)", "-AppleLocale", english ? "en_US" : "zh_CN"]
+        if returning { app.launchArguments.append("--returning-business-fixture") }
+        if configured { app.launchArguments.append("--replay-fixture") }
         app.launch()
         return app
+    }
+
+    private func dismissCurrency(_ app: XCUIApplication) {
+        let decline = app.buttons["currency.prompt.decline"]
+        XCTAssertTrue(decline.waitForExistence(timeout: 10))
+        assertNoPromptOrBadge(app)
+        decline.tap()
+        XCTAssertTrue(decline.waitForNonExistence(timeout: 5))
     }
 
     private func finishSetup(_ app: XCUIApplication) {
@@ -83,21 +93,32 @@ final class SessionReplayUITests: XCTestCase {
         XCTAssertTrue(next.waitForExistence(timeout: 5))
         next.tap()
         XCTAssertTrue(app.buttons["setup.mode.simple"].waitForExistence(timeout: 5))
+        app.buttons["setup.mode.simple"].tap()
         next.tap()
+        dismissCurrency(app)
         XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 5))
         assertNoPromptOrBadge(app)
     }
 
     private func checkSettings(_ app: XCUIApplication, enabled: Bool) {
-        app.buttons["tab.我的"].tap()
+        let tab = app.buttons["tab.我的"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 5))
+        tab.tap()
         let toggle = app.switches["settings.replay"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        for _ in 0..<3 {
+            if toggle.isHittable && toggle.frame.maxY < tab.frame.minY { break }
+            app.scrollViews.firstMatch.swipeUp()
+        }
+        XCTAssertTrue(toggle.isHittable)
+        XCTAssertLessThan(toggle.frame.maxY, tab.frame.minY)
+        XCTAssertLessThanOrEqual(toggle.frame.height, 51)
         XCTAssertEqual(toggle.value as? String, enabled ? "1" : "0")
         assertNoPromptOrBadge(app)
     }
 
     func testLaunchAsksBeforeSetupAndCreatingHouseDoesNotAskAgain() {
-        let app = launchForFirstVisit()
+        let app = launchApp()
         let alert = app.alerts["允许分享使用数据吗？"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
         XCTAssertTrue(alert.staticTexts["共享其他非个人数据以改进应用。随时在“设置”中将其关闭。"].exists)
@@ -108,26 +129,33 @@ final class SessionReplayUITests: XCTestCase {
         assertNoPromptOrBadge(app)
         capture("replay-10-after-allow", app)
         finishSetup(app)
+        checkSettings(app, enabled: true)
+        XCTAssertEqual(app.switches["settings.replay"].label, "分享使用数据")
+        capture("replay-11-settings-on", app)
+        tapSwitch(app, expectOn: false)
+        capture("replay-12-settings-off", app)
+        tapSwitch(app, expectOn: true)
+        app.buttons["tab.房源"].tap()
+        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 5))
         app.buttons["home.add"].tap()
         XCTAssertTrue(app.buttons["prompt.confirm"].waitForExistence(timeout: 5))
         assertNoPromptOrBadge(app)
         app.buttons["prompt.confirm"].tap()
-        XCTAssertTrue(app.buttons["mp.home.add"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["coach.title"].waitForExistence(timeout: 8))
         assertNoPromptOrBadge(app)
-        capture("replay-11-first-house", app)
-        checkSettings(app, enabled: true)
+        capture("replay-13-first-house", app)
         app.terminate()
         app.launch()
-        XCTAssertTrue(app.buttons["mp.home.add"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 10))
         assertNoPromptOrBadge(app)
         checkSettings(app, enabled: false)
     }
 
     func testLaunchDeclineDoesNotRepeatAfterBackgroundOrRelaunch() {
-        let app = launchForFirstVisit(english: true)
+        let app = launchApp(english: true)
         let alert = app.alerts["Allow sharing usage data?"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
-        capture("replay-12-launch-english", app)
+        capture("replay-14-launch-english", app)
         alert.buttons["Don’t Allow"].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
         XCUIDevice.shared.press(.home)
@@ -139,10 +167,50 @@ final class SessionReplayUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["setup.next"].waitForExistence(timeout: 10))
         assertNoPromptOrBadge(app)
-        capture("replay-13-relaunch", app)
+        capture("replay-15-relaunch", app)
         finishSetup(app)
         checkSettings(app, enabled: false)
         tapSwitch(app, expectOn: true)
+        capture("replay-16-settings-en", app)
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        XCTAssertTrue(app.switches["settings.replay"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.switches["settings.replay"].value as? String, "0")
+        assertNoPromptOrBadge(app)
+    }
+
+    func testReturningUserOnlyAskedOnceConfigurationIsAvailable() {
+        let app = launchApp(returning: true, configured: false)
+        dismissCurrency(app)
+        XCTAssertTrue(app.buttons["tab.我的"].waitForExistence(timeout: 5))
+        app.buttons["tab.我的"].tap()
+        XCTAssertTrue(app.buttons["local-settings.permissions"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.switches["settings.replay"].exists)
+        assertNoPromptOrBadge(app)
+        app.terminate()
+        app.launchArguments.append("--replay-fixture")
+        app.launch()
+        let alert = app.alerts["允许分享使用数据吗？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        capture("replay-17-returning", app)
+        alert.buttons["不允许"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+        checkSettings(app, enabled: false)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["tab.我的"].waitForExistence(timeout: 10))
+        assertNoPromptOrBadge(app)
+    }
+
+    func testReturningUserFinishesCurrencyBeforeSharingPrompt() {
+        let app = launchApp(returning: true)
+        dismissCurrency(app)
+        let alert = app.alerts["允许分享使用数据吗？"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        alert.buttons["不允许"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+        checkSettings(app, enabled: false)
     }
 
     func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() throws {

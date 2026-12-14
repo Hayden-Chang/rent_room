@@ -29,6 +29,7 @@ struct InspectionSetupPage: View {
                 step = value["step"].string; ready = true
             }
         }
+        .modifier(ReplayLaunchPrompt(session: workspace.replay, ready: ready && workspace.canOfferUsageSharing))
     }
 }
 

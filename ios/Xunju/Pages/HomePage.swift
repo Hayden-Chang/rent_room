@@ -12,6 +12,10 @@ struct HomePage: View {
     @State private var continueCreate = false
     @State private var capacityAfterName = false
     @State private var homeMessage = ""
+    private var readyForPrompt: Bool {
+        path.isEmpty && !adding && managed == nil && exporting == nil && !capacity && !capacityAfterName && !continueCreate
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -83,8 +87,10 @@ struct HomePage: View {
             }
             .onAppear(perform: refreshGuide)
             .onDisappear { managed = nil }
-            .modifier(AppReviewPrompt(workspace: workspace, ready: path.isEmpty && !adding && managed == nil
-                && exporting == nil && !capacity && !capacityAfterName && !continueCreate, includeFilledItems: true))
+            .modifier(ReplayLaunchPrompt(session: workspace.replay, ready: readyForPrompt
+                && workspace.regional.preferences.currencyPromptHandled && workspace.canOfferUsageSharing))
+            .modifier(AppReviewPrompt(workspace: workspace, ready: readyForPrompt && !workspace.replay.showsLaunchPrompt,
+                includeFilledItems: true))
     }
     private func closeHouse() {
         if let id = path.last { workspace.perform { try workspace.store.call("leaveInspection", ["id": .string(id)]) } }
