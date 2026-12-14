@@ -37,6 +37,53 @@ import XCTest
         if old != "搜索检查项、结果或备注" { input.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: old.count)) }
         input.typeText(text); app.buttons["checklist.keyboard.done"].tap()
     }
+    func testCategoryRowIncludesProgressAndCount() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--business-test", UUID().uuidString, "--returning-business-fixture",
+                               "-AppleLanguages", "(zh-Hans)", "-AppleLocale", "zh_CN"]
+        app.launch()
+        let currency = app.buttons["currency.prompt.decline"]
+        if currency.waitForExistence(timeout: 3) { currency.tap() }
+        let addHouse = app.buttons["home.add"]
+        XCTAssertTrue(addHouse.waitForExistence(timeout: 8))
+        addHouse.tap()
+        let name = app.textFields["prompt.text"]
+        XCTAssertTrue(name.waitForExistence(timeout: 3))
+        name.replacePromptText("目录点击范围")
+        app.buttons["prompt.confirm"].tap()
+        let id = "node:category:房源基本信息"
+        let title = app.staticTexts["mp.field.title.\(id)"]
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        reveal(title, app)
+        let row = app.otherElements["mp.field.\(id)"]
+        XCTAssertTrue(row.exists)
+        func tapFromRight(_ distance: CGFloat, y: CGFloat = 0) {
+            row.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+                .withOffset(CGVector(dx: -distance, dy: y)).tap()
+        }
+        XCTAssertEqual(title.value as? String, "已折叠")
+        tapFromRight(88)
+        XCTAssertEqual(title.value as? String, "已展开")
+        capture("progress-expanded", app)
+        tapFromRight(36)
+        XCTAssertEqual(title.value as? String, "已折叠")
+        capture("count-collapsed", app)
+        tapFromRight(36)
+        XCTAssertEqual(title.value as? String, "已展开")
+        tapFromRight(88)
+        XCTAssertEqual(title.value as? String, "已折叠")
+        tapFromRight(88, y: -18)
+        XCTAssertEqual(title.value as? String, "已展开")
+        tapFromRight(36, y: 18)
+        XCTAssertEqual(title.value as? String, "已折叠")
+        tapFromRight(5)
+        XCTAssertEqual(title.value as? String, "已展开")
+        tapFromRight(row.frame.width - 5)
+        XCTAssertEqual(title.value as? String, "已折叠")
+        title.tap()
+        XCTAssertEqual(title.value as? String, "已展开")
+    }
+
     private func checkCategories(_ names: [String], _ app: XCUIApplication) {
         for name in names {
             search(name, app)
