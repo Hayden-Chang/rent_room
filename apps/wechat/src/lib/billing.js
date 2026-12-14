@@ -1,6 +1,6 @@
 import {paymentDiagnostic,paymentFailed,paymentCancelled} from './payment-diagnostics.js';
 import {HOUSE_PACK} from './capacity.js';
-import {plans,matchesCatalog,membershipInfo} from './membership.js';
+import {plans,pricedPlans,membershipInfo} from './membership.js';
 import {CREDIT_VERSION,DEFAULT_FREE_LIMIT,policyFreeLimit,validateEntitlement} from './capacity-policy.js';
 import {validateCreditBalance} from './credit-client.js';
 
@@ -33,7 +33,8 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       void flushDiagnostics();
     }catch{} // Diagnostics must never prevent checkout or overwrite its result.
   }
-  const snapshot=()=>({packs:cached.packs,freeLimit,configured:!!url,available,busy,account:cached.account||'',pending:!!cached.pending,credits});
+  let offers=pricedPlans();
+  const snapshot=()=>({packs:cached.packs,freeLimit,configured:!!url,available,plans:offers,busy,account:cached.account||'',pending:!!cached.pending,credits});
   function persist(){write(JSON.stringify({...cached,url}));}
   function acceptPolicy(policy){
     if(policy===undefined)return;
@@ -71,9 +72,11 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       const result=await request('/catalog','GET',undefined,false);
       acceptPolicy(result.capacity);
       diagnosticsEnabled=result.paymentDiagnostics===1;void flushDiagnostics();
-      available=result.creditVersion===1&&!!result.available&&(platform()!=='ios'||!!result.iosAvailable)&&plans.every(item=>matchesCatalog(result,item));
+      const enabled=result.creditVersion===1&&result.available===true&&(platform()!=='ios'||result.iosAvailable===true);
+      offers=pricedPlans(enabled?result:null);
+      available=offers.some(item=>item.price!==null);
       return result;
-    })().finally(()=>{rulesTask=null;});return rulesTask;
+    })().catch(error=>{offers=pricedPlans();available=false;throw error;}).finally(()=>{rulesTask=null;});return rulesTask;
   }
   async function refreshRules(){if(!url||busy||refreshTask)return snapshot();await catalog();return snapshot();}
   async function orderState(){
@@ -93,10 +96,9 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       if(session){accept(await request('/entitlements'));await orderState();}return snapshot();})().finally(()=>{refreshTask=null;});
     return refreshTask;
   }
-  async function purchase(plan='year'){
+  async function purchase(plan='year',shownPrice=offers.find(item=>item.plan===plan)?.price??undefined){
     if(busy)throw Error('正在处理购买，请稍候');
-    const selected=plans.find(item=>item.plan===plan);
-    if(!selected)throw Error('请选择有效的会员方案');
+    if(!plans.some(item=>item.plan===plan))throw Error('请选择有效的会员方案');
     busy=true;
     try{
       // Finish an older background refresh before checkout; its response must
@@ -108,7 +110,9 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       if(product.creditVersion!==1)throw Error('会员服务暂未就绪，请稍后再试');
       if(!product.available)throw Error('会员暂未开放购买，请稍后再试');
       if(platform()==='ios'&&!product.iosAvailable)throw Error('当前暂不支持在 iPhone 上购买，请稍后再试');
-      if(!matchesCatalog(product,selected))throw Error('会员方案已更新，请刷新后重试');
+      const selected=offers.find(item=>item.plan===plan);
+      if(!selected?.price)throw Error('会员方案已更新，请刷新后重试');
+      if(shownPrice!==undefined&&selected.price!==shownPrice)throw Error('价格已更新，请确认后重新购买');
       const old=await orderState();
       if(old?.status==='paid')return snapshot();
       if(cached.pending&&old&&['pending','unpaid'].includes(old.status)){
@@ -124,14 +128,27 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       }
       if(membershipInfo(credits).unlimited)throw Error('会员已开通，请刷新会员状态');
       cached.pending={requestId:'cp'+Date.now().toString(36)+Math.random().toString(36).slice(2,14)};persist();
-      const order=await request('/orders','POST',{requestId:cached.pending.requestId,productId:selected.id,platform:platform()});
+      let order;
+      try{
+        order=await request('/orders','POST',{requestId:cached.pending.requestId,productId:selected.id,platform:platform()});
+      }catch(error){
+        if(error?.code==='RENT_ROOM_UNAVAILABLE'){
+          cached.pending=null;persist();
+          await catalog().catch(()=>{});
+        }
+        throw error;
+      }
       if(order.capacity!==undefined)accept(order);
       if(order.status==='paid'){accept(order);cached.pending=null;persist();return snapshot();}
       const p=order.payment;
       if(!p||p.mode!=='short_series_goods'||typeof p.signData!=='string'||!p.paySig||!p.signature)throw Error('支付信息无效，请稍后重试');
       let signed;
       try{signed=JSON.parse(p.signData);}catch{throw Error('支付信息无效，请稍后重试');}
-      if(signed.offerId!==HOUSE_PACK.offerId||signed.goodsPrice!==selected.price||signed.buyQuantity!==1||signed.productId!==selected.id||signed.currencyType!=='CNY'||signed.env!==0||signed.outTradeNo!==order.orderId)throw Error('支付金额或商品不一致，已取消本次购买');
+      if(signed?.offerId!==HOUSE_PACK.offerId||signed.goodsPrice!==selected.price||signed.buyQuantity!==1||signed.productId!==selected.id||signed.currencyType!=='CNY'||signed.env!==0||signed.outTradeNo!==order.orderId){
+        cached.pending=null;persist();
+        await catalog().catch(()=>{});
+        throw Error('支付金额或商品不一致，已取消本次购买，请确认新价格');
+      }
       let failure;const started=Date.now();report('native_start');
       try{await api('requestVirtualPayment',{mode:p.mode,signData:p.signData,paySig:p.paySig,signature:p.signature});}catch(error){failure=error;}
       report(failure?'native_fail':'native_success',failure||{},Date.now()-started);

@@ -45,9 +45,9 @@ async function until(read,predicate){for(let n=0;n<80;n++){const value=await rea
   const page=await step('read page for real taps',()=>mini.currentPage());
   const component=await step('find component',()=>page.$('#property-credits'));
   const buy=await step('find purchase button',()=>component.$('.purchase'));
-  assert.equal(await step('read price',()=>buy.text()),'开通年会员');
-  await step('tap unavailable purchase',()=>buy.tap());
-  await step('wait for purchase result',()=>until(pageData,d=>d&&!d.busy&&!!d.error));
+  assert.equal(await step('read price',()=>buy.text()),'此方案暂不可用');
+  assert.equal((await pageData()).plans.every(offer=>offer.price===null),true);
+  assert.ok(await step('guard unavailable purchase',()=>buy.attribute('disabled')));
   await step('capture failed purchase',()=>capture('credits-wechat-unavailable'));
   const restore=await step('find refresh',()=>component.$('.restore'));
   await step('tap refresh credits',()=>restore.tap());
@@ -56,6 +56,6 @@ async function until(read,predicate){for(let n=0;n<80;n++){const value=await rea
   await step('capture restored balance',()=>capture('credits-wechat-restored'));
   await step('open settings',()=>mini.switchTab('/pages/settings/index'));
   await step('capture settings',()=>capture('credits-wechat-settings'));
-  fs.writeFileSync(path.join(output,'credits-business-scope.json'),JSON.stringify({productionPage:true,rendered:true,realTaps:['purchase-unavailable','refresh'],identity:'mock',payment:'not invoked',remaining:2},null,2));
+  fs.writeFileSync(path.join(output,'credits-business-scope.json'),JSON.stringify({productionPage:true,rendered:true,realTaps:['refresh'],identity:'mock',payment:'not invoked',remaining:2},null,2));
  }finally{mini.disconnect();}
 })().catch(error=>{console.error(error);process.exitCode=1;});

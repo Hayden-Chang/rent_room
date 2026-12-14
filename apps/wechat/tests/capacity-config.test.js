@@ -4,7 +4,7 @@ import {createBilling} from '../src/lib/billing.js';
 import {plans} from '../src/lib/membership.js';
 
 it('loads the public membership catalog from the default login service and stays offline with an empty override',async()=>{
- const api=vi.fn(async()=>({statusCode:200,data:{available:true,creditVersion:1,plans,capacity:{version:2,freeLimit:2}}}));
+ const api=vi.fn(async()=>({statusCode:200,data:{available:true,creditVersion:1,plans:plans.map((item,i)=>({...item,price:700+i})),capacity:{version:2,freeLimit:2}}}));
  const billing=createBilling(api,{url:apiUrl()});
  expect(await billing.refreshRules()).toMatchObject({available:true,freeLimit:2});
  expect(api).toHaveBeenCalledWith('request',expect.objectContaining({

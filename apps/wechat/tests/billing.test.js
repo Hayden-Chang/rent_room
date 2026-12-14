@@ -91,10 +91,27 @@ describe('server-confirmed capacity purchases',()=>{
   expect(f.calls.some(c=>c.name==='request'&&c.args.url.endsWith('/orders'))).toBe(false);
   release();await Promise.all([refresh,purchase]);expect(f.billing.snapshot().packs).toBe(1);
  });
+ it('removes an unconfirmed quote when the server cannot recheck it before creating an order',async()=>{
+  const f=fixture(),original=f.api.getMockImplementation();
+  f.api.mockImplementation(async(name,args)=>{
+   if(name==='request'&&args.url.endsWith('/orders')){
+    f.unavailable();
+    return {statusCode:503,data:{detail:{code:'RENT_ROOM_UNAVAILABLE',message:'会员价格暂不可用，请刷新后重试'}}};
+   }
+   return original(name,args);
+  });
+  await f.billing.refreshRules();
+  await expect(f.billing.purchase('year',2400)).rejects.toThrow('价格暂不可用');
+  expect(f.billing.snapshot()).toMatchObject({pending:false,available:false});
+  expect(f.billing.snapshot().plans[1].price).toBeNull();
+  expect(f.calls.some(c=>c.name==='requestVirtualPayment')).toBe(false);
+ });
  it('refuses a signed checkout for a different price before invoking payment',async()=>{
   const f=fixture();f.payment.signData=f.payment.signData.replace('2400','24000');
   await expect(f.billing.purchase()).rejects.toThrow('支付金额或商品不一致');
   expect(f.calls.some(c=>c.name==='requestVirtualPayment')).toBe(false);expect(f.billing.snapshot().packs).toBe(0);
+  expect(f.billing.snapshot().pending).toBe(false);
+  expect(f.calls.filter(c=>c.name==='request'&&c.args.url.endsWith('/catalog'))).toHaveLength(2);
  });
  it('does not silently succeed when service configuration is missing',async()=>{
   const billing=createBilling(async()=>{throw Error('should not call');});await expect(billing.purchase()).rejects.toThrow('暂未开放');

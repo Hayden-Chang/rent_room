@@ -1,4 +1,5 @@
-import {plans} from '../../../../../src/lib/membership.js';
+import {plans as products,pricedPlans} from '../../../../../src/lib/membership.js';
+const plans=pricedPlans({plans:products.map((item,i)=>({...item,price:[600,2400,4800][i]}))});
 Page({
  select({detail}){this.setData({selected:detail.plan});},
  data:{plans,selected:'year',membership:null,unlimited:false,fromCreation:false,remaining:2,authenticated:true,busy:false,pending:false,error:'',purchases:0,restores:0},

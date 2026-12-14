@@ -1,13 +1,19 @@
-const weekly=600;
 export const plans=[
-  {plan:'week',id:'room_member_week',name:'周会员',price:weekly,days:7},
-  {plan:'year',id:'room_member_year',name:'年会员',price:weekly*4,days:365},
-  {plan:'lifetime',id:'room_member_lifetime',name:'永久买断',price:weekly*8,days:null}
-].map(item=>({...item,displayPrice:'¥'+item.price/100}));
+  {plan:'week',id:'room_member_week',name:'周会员',days:7},
+  {plan:'year',id:'room_member_year',name:'年会员',days:365},
+  {plan:'lifetime',id:'room_member_lifetime',name:'永久买断',days:null}
+];
 
-export function matchesCatalog(catalog,item){
-  return Array.isArray(catalog.plans)&&catalog.plans.some(entry=>entry?.id===item.id&&
-    entry.plan===item.plan&&entry.price===item.price&&entry.days===item.days);
+export function pricedPlans(catalog){
+  const entries=Array.isArray(catalog?.plans)?catalog.plans:[];
+  return plans.map(item=>{
+    const matches=entries.filter(entry=>entry?.id===item.id);
+    const offer=matches[0],price=offer?.price;
+    if(matches.length!==1||offer.plan!==item.plan||offer.days!==item.days||
+       !Number.isSafeInteger(price)||price<=0||price>2147483647)return {...item,price:null,displayPrice:'—'};
+    const fen=price%100;
+    return {...item,price,displayPrice:'¥'+Math.floor(price/100)+(fen?'.'+String(fen).padStart(2,'0'):'')};
+  });
 }
 
 export function membershipInfo(credits){

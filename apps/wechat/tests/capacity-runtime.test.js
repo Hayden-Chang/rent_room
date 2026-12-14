@@ -38,6 +38,20 @@ it('shows unchanged credits after deleting archives and leaves purchase errors v
  const settings=r.load('settings');expect(settings.data).toMatchObject({remaining:0});
 });
 
+it('keeps independent platform amounts on screen and confirms the displayed price before checkout',async()=>{
+ const r=runtime(),page=r.load('capacity'),billing=r.app.service.billing;
+ const offers=page.data.plans.map((item,i)=>({...item,price:[521,1870,4220][i],displayPrice:['¥5.21','¥18.70','¥42.20'][i]}));
+ billing.snapshot=()=>({configured:true,packs:0,plans:offers});
+ billing.purchase=vi.fn().mockRejectedValue(Error('价格已更新，请确认后重新购买'));
+ page.refresh();
+ expect(page.data.plans.map(item=>item.displayPrice)).toEqual(['¥5.21','¥18.70','¥42.20']);
+ page.select({detail:{plan:'week'}});
+ await page.purchase();
+ expect(billing.purchase).toHaveBeenCalledWith('week',521);
+ expect(page.data.error).toContain('价格已更新');
+ expect(r.routes).toEqual([]);
+});
+
 it('clears an earlier order error when a later automatic refresh succeeds',async()=>{
  const r=runtime(),page=r.load('capacity'),billing=r.app.service.billing;
  billing.snapshot=()=>({configured:true,packs:1});

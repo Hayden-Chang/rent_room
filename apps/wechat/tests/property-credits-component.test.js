@@ -34,6 +34,10 @@ describe('property credits presentation boundary',()=>{
   const f=fixture({pending:true});f.act('purchase');f.act('restore');
   expect(f.events).toEqual(['purchase','restore']);expect(f.component.data.remaining).toBe(7);
  });
+ it('keeps restore available when no platform price is present',()=>{
+  const f=fixture({authenticated:true,quoted:false});f.act('purchase');f.act('restore');
+  expect(f.events).toEqual(['restore']);
+ });
  it('blocks all conflicting actions while busy',()=>{
   const f=fixture({busy:true});for(const name of ['purchase','restore'])f.act(name);
   expect(f.events).toEqual([]);expect(f.component.data.remaining).toBe(7);

@@ -16,7 +16,7 @@
    <view class="price">{{item.displayPrice}}</view>
   </button>
   <view class="purchase-wrap">
-   <button class="purchase" hover-class="purchase-pressed" loading="{{busy}}" disabled="{{busy}}" bindtap="purchase">{{pending?'核对付款并重试':authenticated?'开通'+(selected==='lifetime'?'永久会员':selected==='week'?'周会员':'年会员'):'微信登录后开通'}}</button>
+   <button class="purchase" hover-class="purchase-pressed" loading="{{busy}}" disabled="{{busy || (authenticated && !quoted)}}" bindtap="purchase">{{authenticated && !quoted?'此方案暂不可用':pending?'核对付款并重试':authenticated?'开通'+(selected==='lifetime'?'永久会员':selected==='week'?'周会员':'年会员'):'微信登录后开通'}}</button>
   </view>
  </block>
  <view wx:if="{{pending || error}}" class="error">{{pending?'支付结果正在确认，请勿重复购买':error}}</view>

@@ -24,7 +24,36 @@ it.each([{unlimited:true},member({plan:'week'}),member({plan:'year',expiresAt:0}
  expect(()=>validateCreditBalance({...free,...invalid})).toThrow('会员');
 });
 
-it.each([['week',600],['year',2400],['lifetime',4800]])('charges only the selected %s plan and waits for verified access',async(plan,price)=>{
+const offers=plans.map((item,index)=>({...item,price:[653,2010,4999][index]}));
+
+it('uses each platform price independently and requires confirmation again after a change',async()=>{
+ let prices=offers;
+ const api=vi.fn(async(method,args)=>{
+  expect(args.url.endsWith('/catalog')).toBe(true);
+  return {statusCode:200,data:{plans:prices,available:true,creditVersion:1}};
+ });
+ const billing=createBilling(api,{url:'https://example.test'});
+ expect(billing.snapshot().plans.every(item=>item.price==null)).toBe(true);
+ expect((await billing.refreshRules()).plans.map(item=>item.displayPrice)).toEqual(['¥6.53','¥20.10','¥49.99']);
+ prices=[{...offers[1],price:3100}];
+ await expect(billing.purchase('year',2010)).rejects.toThrow('价格已更新');
+ expect(billing.snapshot().plans[1].displayPrice).toBe('¥31');
+ expect(billing.snapshot().pending).toBe(false);
+ api.mockRejectedValueOnce(Error('offline'));
+ await expect(billing.refreshRules()).rejects.toThrow('offline');
+ expect(billing.snapshot().plans.every(item=>item.price==null)).toBe(true);
+ expect(billing.snapshot().available).toBe(false);
+});
+
+it.each([[{price:0}],[{price:true}],[{price:2.5}],[{days:7}],[{price:'200'}],[{},{}]])('rejects invalid and duplicate quotes',async(...rows)=>{
+ const api=vi.fn(async()=>({statusCode:200,data:{available:true,creditVersion:1,plans:rows.map(row=>({...offers[1],...row}))}}));
+ const billing=createBilling(api,{url:'https://example.test'});
+ await expect(billing.purchase('year')).rejects.toThrow('已更新');
+ expect(billing.snapshot().available).toBe(false);
+ expect(api).toHaveBeenCalledTimes(1);
+});
+
+it.each([['week',653],['year',2010],['lifetime',4999]])('charges only the selected %s plan and waits for verified access',async(plan,price)=>{
  const productId='room_member_'+plan,orderId='order-001';
  const session={account:'a'.repeat(64),token:'token',packs:0,credits:free};
  const paid=member(plan==='lifetime'?{plan,legacy:false}:{plan,expiresAt:Math.floor(Date.now()/1000)+10000});
@@ -35,7 +64,7 @@ it.each([['week',600],['year',2400],['lifetime',4800]])('charges only the select
    charges++;expect(JSON.parse(args.signData)).toEqual(signed);expect(billing.snapshot().credits).toEqual(free);return {};
   }
   let data;
-  if(args.url.endsWith('/catalog'))data={plans,available:true,creditVersion:1};
+  if(args.url.endsWith('/catalog'))data={plans:offers,available:true,creditVersion:1};
   else if(args.url.endsWith('/orders')){
    orders++;expect(args.data.productId).toBe(productId);expect(args.data.price).toBeUndefined();
    data={packs:0,credits:free,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData:JSON.stringify(signed),paySig:'signed',signature:'user'}};
