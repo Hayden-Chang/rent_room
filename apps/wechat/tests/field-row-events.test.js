@@ -111,7 +111,7 @@ it.each(['flag','note-action','media-action'])('an exposed %s button routes its 
  dispatch(choice,'touchstart',280);dispatch(choice,'touchmove',120);dispatch(choice,'touchend',120);
  expect(c.data.actions).toBe(true);
  dispatch(button,'touchstart');dispatch(button,'touchend');dispatch(button,'tap');dispatch(button,'tap');
- expect(c.events).toEqual([{name:'action',detail:{id:'floor',action:button.attrs['data-action']}}]);expect(c.data.actions).toBe(false);
+ expect(c.events).toEqual([{name:'action',detail:{id:'floor',action:button.attrs['data-action'],...(klass==='media-action'?{gesture:'touchend'}:{})}}]);expect(c.data.actions).toBe(false);
 });
 it('a stationary answer tap selects normally, while vertical scrolling never exposes actions',()=>{
  const {c,find,dispatch}=fixture(),choice=find('choice');
@@ -125,7 +125,7 @@ it.each(['flag','note-action','media-action'])('an exposed %s short touch works 
  const {c,find,dispatch,advance}=fixture(),choice=find('choice'),button=find(klass);
  dispatch(choice,'touchstart',280);dispatch(choice,'touchmove',120);dispatch(choice,'touchend',120);
  dispatch(button,'touchstart');advance(90);dispatch(button,'touchend',102,51);
- expect(c.events).toEqual([{name:'action',detail:{id:'floor',action:button.attrs['data-action']}}]);
+ expect(c.events).toEqual([{name:'action',detail:{id:'floor',action:button.attrs['data-action'],...(klass==='media-action'?{gesture:'touchend'}:{})}}]);
  expect(c.data.actions).toBe(false);
  // Even if the same row is reopened, a late synthetic tap must not act twice.
  c.reveal();dispatch(button,'tap');expect(c.events).toHaveLength(1);

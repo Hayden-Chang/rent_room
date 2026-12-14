@@ -57,7 +57,7 @@ it('page actions save and reopen parent notes and media, independently of group 
  page.action({detail:{id:target,action:'note'}});expect(page.data.noteTitle).toBe(category.title);
  page.note({detail:{value:'父级长备注\n第二行'}});page.saveNote();
  page.action({detail:{id:target,action:'flag'}});expect(page.data.issueRows.some(r=>r.id===target)).toBe(true);
- await page.action({detail:{id:target,action:'media'}});await Promise.resolve();expect(mediaCalls).toEqual([[id,target]]);
+ await page.action({detail:{id:target,action:'media',gesture:'touchend'}});await Promise.resolve();expect(mediaCalls).toEqual([[id,target,'touchend']]);
  expect(createStore(io).house(id).answers[target]).toMatchObject({note:'父级长备注\n第二行',issueFlag:true});
  page.action({detail:{id:target,action:'flag'}});expect(page.data.issueRows.some(r=>r.id===target)).toBe(false);
  const g=[...model.rules.inspectionGroups(model.houseTopics(store.house(id))).values()].find(g=>g.presence);

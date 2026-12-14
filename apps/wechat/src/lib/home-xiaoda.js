@@ -1,10 +1,11 @@
+import {navigate} from './navigation.js';
 import {service,notify} from './ui.js';
 import {uid} from './model.js';
 export const homeXiaodaData={feedbackOpen:false,feedbackBusy:false,feedbackError:'',feedbackDraft:{},feedbackQuestions:[{id:'ease',title:'操作是否方便？',options:['方便','一般','不方便']},{id:'checklist',title:'检查项是否合理？',options:['合理','一般','不合理']},{id:'functionality',title:'功能是否正常？',options:['目前正常','遇到问题']}],homeMessage:'',homePose:'greet',homeThank:false};
 export const homeXiaodaMethods={
  showHomeXiaoda(){
   const state=service().store.get(),x=state.xiaoda;
-  if(x.setup!=='done'){if(!this.welcomeOpening){this.welcomeOpening=true;wx.navigateTo({url:'/pages/welcome/index',complete:()=>{this.welcomeOpening=false;}});}return;}
+  if(x.setup!=='done'){if(!this.welcomeOpening){this.welcomeOpening=true;navigate('navigateTo',{url:'/pages/welcome/index',complete:()=>{this.welcomeOpening=false;}});}return;}
   if(x.feedback==='pending'){
    try{service().store.change(s=>s.xiaoda.feedback='invited',true);}catch(error){notify(error);return;}
    this.setData({feedbackOpen:true,feedbackDraft:x.feedbackDraft||{},homeMessage:'刚才用起来怎么样？说说你的感受吧！',homePose:'greet'});return;

@@ -58,7 +58,7 @@ Component({
    this.gesture=null;
    // Phone traces can contain start/end without a native tap. Only a fresh,
    // stationary short touch on an already exposed action may activate here.
-   if(shortTrayTouch)this.trayAction({currentTarget:{dataset:{action:g.trayAction}}});
+   if(shortTrayTouch)this.trayAction({type:'touchend',currentTarget:{dataset:{action:g.trayAction}}});
    // Ignore a later synthetic tap, including after the row is reopened.
    if(g.trayAction)this.suppressTapUntil=Date.now()+350;
   },
@@ -91,7 +91,9 @@ Component({
   trayAction(e){
    if(this.data.readonly||!this.data.actions||Date.now()<(this.suppressTapUntil||0))return;
    const action=e.currentTarget.dataset.action;if(!['flag','note','media'].includes(action))return;
-   this.closeSwipe();this.triggerEvent('action',{id:this.data.field.id,action});
+   const detail={id:this.data.field.id,action};
+   if(action==='media')detail.gesture=e.type==='touchend'?'touchend':'tap';
+   this.closeSwipe();this.triggerEvent('action',detail);
   },
   action(e){if(e.currentTarget.dataset.tray)return this.trayAction(e);if(Date.now()<(this.suppressTapUntil||0))return;if(this.consumeDismissal())return;const action=e.currentTarget.dataset.action;if(action==='wheel'&&this.data.field.noneSelected)return;if(this.data.readonly&&['flag','media','map','speed-test','commute','wheel'].includes(action))return;this.closeSwipe();this.triggerEvent('action',{id:this.data.field.id,action});}
  }

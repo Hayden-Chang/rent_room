@@ -79,7 +79,7 @@ function unique(routes) {
     if(seen.has(key))return false;seen.add(key);return true;
   }).slice(0,5).map((route,i)=>({...route,id:String(i)}));
 }
-export function createCommute(api,key='') {
+export function createCommute(api,key='',log) {
   async function request(path,type,params) {
     if(!key)throw Error('路线查询暂不可用，仍可返回手动填写');
     let response;
@@ -90,7 +90,7 @@ export function createCommute(api,key='') {
   }
   return {async query(mode,origin,destination) {
     if(!point(origin)||!point(destination)||!['transit','driving'].includes(mode))throw Error('请先确认房源和上班地点');
-    if(!key)throw Error('路线查询暂不可用，仍可返回手动填写');
+    if(!key){log?.fail('route.config');throw Error('路线查询暂不可用，仍可返回手动填写');}
     const a=fromMap(origin),b=fromMap(destination),from=`${a.longitude},${a.latitude}`,to=`${b.longitude},${b.latitude}`;
     let routes;
     if(mode==='transit') {
@@ -101,7 +101,10 @@ export function createCommute(api,key='') {
       if(results.every(r=>r.status==='rejected'))throw Error('路线查询失败，请重试或返回手动填写');
       routes=unique(results.flatMap(r=>r.status==='fulfilled'&&r.value?[r.value]:[]));
     }
-    if(!routes.length)throw Error('暂未查到可用路线，请重试或返回手动填写');
+    if(!routes.length){
+      log?.info(mode==='transit'?'route.transit':'route.drive','noRoutes');
+      throw Error('暂未查到可用路线，请重试或返回手动填写');
+    }
     return routes;
   }};
 }

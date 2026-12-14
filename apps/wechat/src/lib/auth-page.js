@@ -1,9 +1,10 @@
+import {navigate} from './navigation.js';
 // Guard the current local data scope, including guest records and stale pages.
 export function protectedPage(definition) {
   const result={...definition,data:{...definition.data,accountReady:false}};
   const scope=auth=>auth.scope??auth.snapshot().account?.id;
   function allowed(page){const auth=getApp().auth;return !!getApp().service&&page.accountId===scope(auth);}
-  function redirect(){wx.reLaunch({url:'/pages/home/index'});}
+  function redirect(){navigate('reLaunch',{url:'/pages/home/index'});}
   function load(page,args){
     const auth=getApp().auth;
     if(!getApp().service){redirect();return;}

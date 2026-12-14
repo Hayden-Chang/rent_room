@@ -1,3 +1,4 @@
+import {navigate} from '../../lib/navigation.js';
 import {withAppShare} from '../../lib/share.js';
 import {protectedPage} from '../../lib/auth-page.js';
 import {commuteMode} from '../../lib/commute-fields.js';
@@ -92,9 +93,9 @@ Page(withAppShare(protectedPage({
         updateAnswer(h,this.fieldId,'value',String(route.minutes));
       },true);
       this.results=[];this.setData({chosen:null,message:'时间已填入'});
-      wx.navigateBack({delta:1,success:()=>wx.showToast({title:'时间已填入',icon:'success'})});
+      navigate('navigateBack',{delta:1,success:()=>wx.showToast({title:'时间已填入',icon:'success'})});
     }catch(e){this.setData({message:e.message||'保存失败，请重试'});}
     finally{this.saving=false;}
   },
-  back(){this.active=false;this.run++;wx.navigateBack({delta:1});}
+  back(){this.active=false;this.run++;navigate('navigateBack',{delta:1});}
 })));

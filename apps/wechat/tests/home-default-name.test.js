@@ -21,20 +21,20 @@ it.each([0,1])('prefills the next numeric house name after %s active houses and 
  const archived=f.app.service.store.add('已归档');f.app.service.store.archive(archived,true);
  f.page.search({detail:{value:'列表无匹配'}});f.page.filter({currentTarget:{dataset:{value:'pending'}}});
  await f.page.add();expect(f.routes.at(-1)).toBe('/pages/new-house/index');
- const form=f.load('new-house');expect(form.data.name).toBe(`第${count+1}套`);form.create();
+ const form=f.load('new-house');expect(form.data.name).toBe(`第${count+1}套`);await form.create();
  const saved=f.app.service.store.get().houses.at(-1);expect(saved.name).toBe(`第${count+1}套`);
  expect(f.routes.at(-1)).toBe('/pages/detail/index?id='+saved.id+'&new=1');f.page.onUnload();
 });
 it('accepts an edited house name and leaves cancellation without a new record',async()=>{
  const f=fixture();await f.page.add();const cancelled=f.load('new-house');cancelled.input({detail:{value:'取消的名字'}});f.wx.navigateBack();
  expect(f.app.service.store.get().houses).toHaveLength(0);
- await f.page.add();const form=f.load('new-house');form.input({detail:{value:'  朝南两居  '}});form.create();
+ await f.page.add();const form=f.load('new-house');form.input({detail:{value:'  朝南两居  '}});await form.create();
  expect(f.app.service.store.get().houses[0].name).toBe('朝南两居');f.page.onUnload();
 });
 it('retains the confirmed name for a save retry',async()=>{
- const f=fixture();await f.page.add();const form=f.load('new-house');form.input({detail:{value:'自定义名称'}});f.full(true);form.create();
+ const f=fixture();await f.page.add();const form=f.load('new-house');form.input({detail:{value:'自定义名称'}});f.full(true);await form.create();
  expect(form.data.name).toBe('自定义名称');expect(form.data.error).toContain('保存失败');expect(f.app.service.store.get().houses).toHaveLength(0);
- f.full(false);form.create();expect(f.app.service.store.get().houses).toHaveLength(1);expect(f.app.service.store.get().houses[0].name).toBe('自定义名称');
+ f.full(false);await form.create();expect(f.app.service.store.get().houses).toHaveLength(1);expect(f.app.service.store.get().houses[0].name).toBe('自定义名称');
  expect(f.app.service.store.get().xiaoda.intent).toBeUndefined();f.page.onUnload();
 });
 it('keeps the pending name when capacity resumes the naming page',()=>{

@@ -1,3 +1,5 @@
+import {navigate} from '../../lib/navigation.js';
+import {publicError} from '../../lib/realtime-diagnostics.js';
 import {withAppShare} from '../../lib/share.js';
 import {protectedPage} from '../../lib/auth-page.js';
 import {service,notify,confirm} from '../../lib/ui.js';
@@ -34,7 +36,7 @@ Page(withAppShare(protectedPage({
   toggleAll(){if(this.data.busy)return;this.setData({houses:this.data.houses.map(h=>({...h,selected:!this.data.allSelected}))});return this.refresh();},
   mode(e){if(this.data.busy)return;const {id,mode}=e.currentTarget.dataset;this.setData({houses:this.data.houses.map(h=>h.id===id?{...h,mode}:h)});this.refresh();},
   start(label){this.job={cancelled:false,onProgress:bytes=>{if(!this.unloaded)this.setData({progress:label+' '+sizeLabel(bytes)});}};this.setData({busy:true,error:'',progress:label});return this.job;},
-  failure(error){if(error.cause)console.error('房源文件发送失败',error.cause);if(this.unloaded)return;const message=error.message||error.errMsg||'文件操作失败，请重试';if(!/cancel|已取消/.test(message))this.setData({error:message});},
+  failure(error){if(error.cause)console.error('房源文件发送失败',publicError(error.cause));if(this.unloaded)return;const message=error.message||error.errMsg||'文件操作失败，请重试';if(!/cancel|已取消/.test(message))this.setData({error:message});},
   async chooseFile(){
     if(this.data.busy)return;const job=this.start('正在读取 ZIP');
     try{const pending=await this.transferService.selectImport(job);if(this.unloaded)return;this.pending=pending;this.setData({fileName:pending.fileName,houses:pending.houses.map(h=>this.row(h))});this.refresh();}
@@ -55,9 +57,9 @@ Page(withAppShare(protectedPage({
         const replacements=selected.filter(h=>h.mode==='replace');
         if(replacements.length&&!await confirm('覆盖 '+replacements.length+' 套房源？',replacements.slice(0,4).map(h=>h.targetName).join('、')+(replacements.length>4?'等':'')+'的记录和附件将被整套替换。'))return;
         const result=await this.transferService.commitImport(this.pending,selected.map(({id,mode})=>({id,mode})),job);
-        if(this.unloaded)return;notify('已新增 '+result.added+' 套，覆盖 '+result.replaced+' 套');wx.switchTab({url:'/pages/home/index'});
+        if(this.unloaded)return;notify('已新增 '+result.added+' 套，覆盖 '+result.replaced+' 套');navigate('switchTab',{url:'/pages/home/index'});
       }
     }catch(error){if(error.fileUnavailable&&!this.unloaded)await this.prepareExport();else if(this.data.exporting&&!this.unloaded)this.setData({retryShare:true});this.failure(error);}finally{if(!this.unloaded)this.setData({busy:false,progress:''});}
   },
-  cancel(){if(this.data.busy){this.job.cancelled=true;return;}wx.navigateBack();}
+  cancel(){if(this.data.busy){this.job.cancelled=true;return;}navigate('navigateBack');}
 })));
