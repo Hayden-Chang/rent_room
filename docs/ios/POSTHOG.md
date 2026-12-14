@@ -2,16 +2,16 @@
 
 默认构建不含 PostHog 项目配置，启动时不询问，「我的」也不显示开关。缺少项目配置时不会消耗首次询问机会。
 
-## 后续配置
+## 选择项目
 
-在运行 `scripts/check-xcodegen.sh` 或 `scripts/run-xcodebuild.sh` 的构建环境中一起设置以下两个变量。Xcode Cloud 的克隆后脚本会使用同一生成流程。
+本机可以在工作区的 `ios/.env.posthog.local` 中按 `变量名=值` 每行填写一项。该文件由 Git 忽略。运行 `scripts/check-xcodegen.sh` 或 `scripts/run-xcodebuild.sh` 会重新生成配置。CI 和 Xcode Cloud 忽略该文件，只使用构建环境变量。
 
 | 环境变量 | 取值 |
 | --- | --- |
 | `IOS_POSTHOG_PROJECT_TOKEN` | 项目的公开 Project Token，前缀为 `phc_`。不要填个人 API Key |
 | `IOS_POSTHOG_HOST` | 项目的 HTTPS 采集地址，按项目区域或代理填写 |
 
-两项都会写进应用包内的 `NativeConfiguration.json`。移除两项并重新生成工程可关闭集成。项目后台还需按 [PostHog iOS 回放文档](https://posthog.com/docs/session-replay/installation/ios) 开启 Record user sessions 并检查采样率。
+显式传入任一环境变量时，整组配置都从环境读取。两项都会写进应用包的 `NativeConfiguration.json`，包括本机生成的 Release 包。将两项环境变量都设为空字符串，或同时移除本地文件与环境变量，再重新生成工程可关闭集成。项目后台还需按 [PostHog iOS 回放文档](https://posthog.com/docs/session-replay/installation/ios) 开启 Record user sessions 并检查采样率。
 
 ## 行为与验证
 
