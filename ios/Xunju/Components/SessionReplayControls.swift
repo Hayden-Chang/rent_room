@@ -32,15 +32,19 @@ struct SessionReplaySettingsRow: View {
     }
 }
 
-struct FirstHouseReplayPrompt: ViewModifier {
+struct ReplayLaunchPrompt: ViewModifier {
     @Bindable var session: ReplaySession
+    let ready: Bool
     @Environment(\.regionalLanguage) private var language
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
         let english = language == .english
-        content.alert(english ? "Allow sharing usage data?" : "允许分享使用数据吗？",
-                      isPresented: $session.showsFirstHousePrompt) {
+        content.onChange(of: ready && phase == .active, initial: true) { _, canPresent in
+            session.offerSharingOnLaunch(canPresent: canPresent)
+        }
+        .alert(english ? "Allow sharing usage data?" : "允许分享使用数据吗？",
+               isPresented: $session.showsLaunchPrompt) {
             Button(english ? "Don’t Allow" : "不允许", role: .cancel) {}
             Button(english ? "Allow" : "允许") { session.consent(isForeground: phase == .active) }
         } message: {

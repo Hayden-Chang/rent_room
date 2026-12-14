@@ -67,20 +67,22 @@ final class SessionReplayUITests: XCTestCase {
         capture("replay-06-english-return", app)
     }
 
-    private func launchCreation(english: Bool = false) -> XCUIApplication {
+    private func launchForFirstVisit(english: Bool = false) -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--component-review", "session-replay", "--replay-creation", UUID().uuidString]
+        app.launchArguments = ["--component-review", "session-replay", "--replay-launch", UUID().uuidString]
         if english { app.launchArguments.append("--replay-english") }
         app.launch()
-        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 10))
-        assertNoPromptOrBadge(app)
         return app
     }
 
-    private func openCreation(_ app: XCUIApplication, first: Bool = true) {
-        app.buttons[first ? "home.add" : "mp.home.add"].tap()
-        XCTAssertTrue(app.buttons["prompt.confirm"].waitForExistence(timeout: 5))
+    private func finishSetup(_ app: XCUIApplication) {
+        let next = app.buttons["setup.next"]
+        XCTAssertTrue(next.waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.buttons["setup.mode.simple"].waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 5))
         assertNoPromptOrBadge(app)
     }
 
@@ -92,49 +94,52 @@ final class SessionReplayUITests: XCTestCase {
         assertNoPromptOrBadge(app)
     }
 
-    func testFirstHouseAsksAfterSaveAndAllowsSharing() {
-        let app = launchCreation()
-        openCreation(app)
-        app.buttons["navigation.back"].tap()
-        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 5))
-        assertNoPromptOrBadge(app)
-        openCreation(app)
-        capture("replay-09-before-save", app)
-        app.buttons["prompt.confirm"].tap()
+    func testLaunchAsksBeforeSetupAndCreatingHouseDoesNotAskAgain() {
+        let app = launchForFirstVisit()
         let alert = app.alerts["允许分享使用数据吗？"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
         XCTAssertTrue(alert.buttons["不允许"].exists)
-        capture("replay-10-first-house", app)
+        capture("replay-09-launch", app)
         alert.buttons["允许"].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
         assertNoPromptOrBadge(app)
-        capture("replay-11-after-allow", app)
-        checkSettings(app, enabled: true)
-        tapSwitch(app, expectOn: false)
-    }
-
-    func testDeclineKeepsFirstHouseAndSecondDoesNotPromptAfterRelaunch() {
-        let app = launchCreation(english: true)
-        openCreation(app)
+        capture("replay-10-after-allow", app)
+        finishSetup(app)
+        app.buttons["home.add"].tap()
+        XCTAssertTrue(app.buttons["prompt.confirm"].waitForExistence(timeout: 5))
+        assertNoPromptOrBadge(app)
         app.buttons["prompt.confirm"].tap()
-        let alert = app.alerts["Allow sharing usage data?"]
-        XCTAssertTrue(alert.waitForExistence(timeout: 5))
-        capture("replay-12-first-english", app)
-        alert.buttons["Don’t Allow"].tap()
-        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
-        checkSettings(app, enabled: false)
+        XCTAssertTrue(app.buttons["mp.home.add"].waitForExistence(timeout: 5))
+        assertNoPromptOrBadge(app)
+        capture("replay-11-first-house", app)
+        checkSettings(app, enabled: true)
         app.terminate()
         app.launch()
         XCTAssertTrue(app.buttons["mp.home.add"].waitForExistence(timeout: 10))
         assertNoPromptOrBadge(app)
-        openCreation(app, first: false)
-        XCTAssertEqual(app.textFields["prompt.text"].value as? String, "Home 2")
-        app.buttons["prompt.confirm"].tap()
-        XCTAssertTrue(app.buttons["prompt.confirm"].waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["mp.home.add"].waitForExistence(timeout: 5))
-        assertNoPromptOrBadge(app)
-        capture("replay-13-second-house", app)
         checkSettings(app, enabled: false)
+    }
+
+    func testLaunchDeclineDoesNotRepeatAfterBackgroundOrRelaunch() {
+        let app = launchForFirstVisit(english: true)
+        let alert = app.alerts["Allow sharing usage data?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 10))
+        capture("replay-12-launch-english", app)
+        alert.buttons["Don’t Allow"].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+        XCUIDevice.shared.press(.home)
+        XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
+        app.activate()
+        XCTAssertTrue(app.buttons["setup.next"].waitForExistence(timeout: 5))
+        assertNoPromptOrBadge(app)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["setup.next"].waitForExistence(timeout: 10))
+        assertNoPromptOrBadge(app)
+        capture("replay-13-relaunch", app)
+        finishSetup(app)
+        checkSettings(app, enabled: false)
+        tapSwitch(app, expectOn: true)
     }
 
     func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() throws {

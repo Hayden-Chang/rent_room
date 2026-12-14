@@ -41,12 +41,15 @@ struct ReplayProject: Decodable {
 /// Consent lasts for one foreground visit. No SDK or on-disk consent on launch.
 @MainActor @Observable
 final class ReplaySession {
+    private static let promptKey = "usage-sharing.launch-prompt-shown"
+    private let defaults: UserDefaults
     private let makeConfiguration: () -> PostHogConfig?
     private var sdk: PostHogSDK?
-    private var offeredSharing = false
-    var showsFirstHousePrompt = false
+    var showsLaunchPrompt = false
 
-    init(makeConfiguration: @escaping () -> PostHogConfig? = { NativeConfiguration.current.replay?.configuration() }) {
+    init(defaults: UserDefaults = .standard,
+         makeConfiguration: @escaping () -> PostHogConfig? = { NativeConfiguration.current.replay?.configuration() }) {
+        self.defaults = defaults
         self.makeConfiguration = makeConfiguration
     }
 
@@ -54,25 +57,24 @@ final class ReplaySession {
     var enabled: Bool { sdk != nil }
     var recording: Bool { sdk?.isSessionReplayActive() == true }
 
-    // Only call with the ID returned by a successful add. The persisted first
-    // ID excludes seeded examples and survives archiving or deleting a house.
-    func didCreateHouse(_ id: String, in store: NativeStore) {
-        guard !offeredSharing, !id.isEmpty, id == store.state["xiaoda"]["firstHouseId"].string,
-              store.activeHouses.contains(where: { $0.id == id }),
+    // Remember only that the prompt was shown. Never restore consent on launch.
+    func offerSharingOnLaunch(canPresent: Bool) {
+        guard canPresent, !enabled, !defaults.bool(forKey: Self.promptKey),
               makeConfiguration() != nil else { return }
-        offeredSharing = true
-        showsFirstHousePrompt = true
+        defaults.set(true, forKey: Self.promptKey)
+        showsLaunchPrompt = true
     }
 
     func consent(isForeground: Bool) {
         guard isForeground, sdk == nil, let config = makeConfiguration() else { return }
-        offeredSharing = true
+        defaults.set(true, forKey: Self.promptKey)
         let instance = PostHogSDK.with(config)
         sdk = instance
         instance.capture("session_replay_enabled")
     }
 
     func stop() {
+        showsLaunchPrompt = false
         sdk?.stopSessionRecording()
         sdk?.close()
         sdk = nil

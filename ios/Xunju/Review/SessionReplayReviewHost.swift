@@ -23,11 +23,19 @@ private final class LocalReplayTransport: URLProtocol, @unchecked Sendable {
 
 @MainActor @Observable
 private final class LocalReplayProbe {
+    let reviewID: UUID
     var image: UIImage?
     var touch: CGPoint?
     var preview = false
 
-    @ObservationIgnored lazy var session = ReplaySession { [weak self] in
+    init() {
+        let args = ProcessInfo.processInfo.arguments
+        reviewID = args.firstIndex(of: "--replay-launch").flatMap { index in
+            args.indices.contains(index + 1) ? UUID(uuidString: args[index + 1]) : nil
+        } ?? UUID()
+    }
+
+    @ObservationIgnored lazy var session = ReplaySession(defaults: UserDefaults(suiteName: "ReplayReview.\(reviewID)")!) { [weak self] in
         guard let config = ReplayProject(projectToken: "phc_local_replay", host: "https://replay.invalid").configuration() else { return nil }
         let transport = URLSessionConfiguration.ephemeral
         transport.protocolClasses = [LocalReplayTransport.self]
@@ -60,13 +68,13 @@ struct SessionReplayReviewHost: View {
     @State private var selected = false
     private let english = ProcessInfo.processInfo.arguments.contains("--replay-english")
     private let example = ProcessInfo.processInfo.arguments.contains("--replay-example")
-    private let creation = ProcessInfo.processInfo.arguments.contains("--replay-creation")
+    private let launch = ProcessInfo.processInfo.arguments.contains("--replay-launch")
 
     var body: some View {
         let session = probe.session
         Group {
-            if creation {
-                ReplayCreationReview(session: session)
+            if launch {
+                ReplayLaunchReview(session: session, reviewID: probe.reviewID)
             } else {
                 settings(session)
             }
@@ -115,30 +123,35 @@ struct SessionReplayReviewHost: View {
     }
 }
 
-/// Exercise the normal naming form and local save in a disposable directory.
-private struct ReplayCreationReview: View {
+/// Use the onboarding and home components with disposable records, including across relaunches.
+private struct ReplayLaunchReview: View {
     let session: ReplaySession
+    let reviewID: UUID
     @Environment(\.regionalLanguage) private var language
     @State private var store: NativeStore?
+    @State private var draft = InspectionTemplateDraft(order: [])
+    @State private var mode = InspectionMode.simple
     @State private var tab = "房源"
     @State private var adding = false
-    @State private var createdID: String?
     @State private var error = ""
 
     var body: some View {
         Group {
-            if let store {
-                if tab == "房源" {
+            if !error.isEmpty { Text(error) }
+            else if let store {
+                if store.state["xiaoda"]["setup"].string != "done" {
+                    InspectionSetupSurface(draft: $draft, mode: $mode, conciseWelcome: true) {
+                        do { try store.call("setupFinish", ["value": .string(mode.rawValue)]) }
+                        catch { self.error = error.localizedDescription }
+                    }.miniNavigation(AppCopy.text("初次见面"), showsBack: false, background: .white)
+                } else if tab == "房源" {
                     MPHomeSurface(houses: store.activeHouses.map { MPHouseItem(id: $0.id, card: $0.card) },
                                   add: { adding = true }, open: { _ in }, manage: { _ in })
                         .miniNavigation(AppCopy.text("我的房源"), showsBack: false)
-                        .fullScreenCover(isPresented: $adding, onDismiss: {
-                            if let createdID { session.didCreateHouse(createdID, in: store) }
-                            createdID = nil
-                        }) {
+                        .fullScreenCover(isPresented: $adding) {
                             NavigationStack {
                                 NewHouseSurface(name: AppCopy.text("第\(store.nextHouseNumber)套")) { name in
-                                    createdID = try store.add(name)
+                                    try store.add(name)
                                 }
                             }
                         }
@@ -147,23 +160,24 @@ private struct ReplayCreationReview: View {
                         XJCard(verticalPadding: 4) { SessionReplaySettingsRow(session: session) }.padding(16)
                     }.miniNavigation(AppCopy.text("我的"), showsBack: false)
                 }
-            } else { Text(error) }
+            } else { ProgressView() }
         }
         .background(XJTheme.background)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            XJTabBar(selection: $tab, items: [("房源", "home"), ("我的", "settings")])
+            if let store, store.state["xiaoda"]["setup"].string == "done" {
+                XJTabBar(selection: $tab, items: [("房源", "home"), ("我的", "settings")])
+            }
         }
-        .modifier(FirstHouseReplayPrompt(session: session))
+        .modifier(ReplayLaunchPrompt(session: session, ready: store != nil && error.isEmpty))
         .task {
             guard store == nil else { return }
             AppLanguage.shared.value = language
-            let args = ProcessInfo.processInfo.arguments
-            let id = args.firstIndex(of: "--replay-creation").flatMap { index in
-                args.indices.contains(index + 1) ? UUID(uuidString: args[index + 1]) : nil
-            } ?? UUID()
-            let directory = FileManager.default.temporaryDirectory.appending(path: "ReplayReview/\(id.uuidString)")
-            do { store = try NativeStore(directory: directory, freeLimit: 2) }
-            catch { self.error = error.localizedDescription }
+            let directory = FileManager.default.temporaryDirectory.appending(path: "ReplayReview/\(reviewID)")
+            do {
+                let value = try NativeStore(directory: directory)
+                draft = InspectionTemplateDraft(try value.call("setupState")["config"])
+                store = value
+            } catch { self.error = error.localizedDescription }
         }
     }
 }
