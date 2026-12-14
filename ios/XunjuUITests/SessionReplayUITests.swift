@@ -7,7 +7,10 @@ final class SessionReplayUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--component-review", "session-replay"] + options
         app.launch()
-        XCTAssertTrue(app.buttons["replay.request"].waitForExistence(timeout: 10))
+        let toggle = app.switches["settings.replay"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 10))
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.staticTexts["replay.indicator"].exists)
         return app
     }
 
@@ -18,49 +21,66 @@ final class SessionReplayUITests: XCTestCase {
         add(attachment)
     }
 
+    private func tapSwitch(_ app: XCUIApplication) {
+        let toggle = app.switches["settings.replay"]
+        XCTAssertTrue(toggle.isHittable)
+        // MPSwitchStyle places its 51 pt switch at the trailing edge of the row.
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -25.5, dy: 0)).tap()
+    }
+
     private func showConsent(_ app: XCUIApplication) {
-        app.buttons["replay.request"].tap()
-        XCTAssertTrue(app.buttons["replay.agree"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["replay.indicator.stop"].exists)
+        tapSwitch(app)
+        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["replay.indicator"].exists)
     }
 
-    private func accept(_ app: XCUIApplication) {
-        app.buttons["replay.agree"].tap()
-        XCTAssertTrue(app.buttons["replay.indicator.stop"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["replay.stop"].exists)
+    private func accept(_ app: XCUIApplication, button: String = "允许") {
+        let alert = app.alerts.firstMatch
+        alert.buttons[button].tap()
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts["replay.indicator"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.switches["settings.replay"].value as? String, "1")
     }
 
-    func testDeclineThenConsentAndStopFromIndicator() {
+    func testDeclineThenConsentAndStopWithSameSwitch() {
         let app = launch()
-        XCTAssertFalse(app.buttons["replay.indicator.stop"].exists)
+        let toggle = app.switches["settings.replay"]
+        let originalY = toggle.frame.minY
+        XCTAssertEqual(toggle.label, "分享操作回放")
         capture("replay-01-off", app)
         showConsent(app)
         capture("replay-02-consent", app)
-        app.buttons["replay.decline"].tap()
-        XCTAssertTrue(app.buttons["replay.decline"].waitForNonExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["replay.indicator.stop"].exists)
+        app.alerts.firstMatch.buttons["不允许"].tap()
+        XCTAssertTrue(app.alerts.firstMatch.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.staticTexts["replay.indicator"].exists)
         showConsent(app)
         accept(app)
+        XCTAssertEqual(toggle.frame.minY, originalY, accuracy: 1)
         capture("replay-03-enabled", app)
-        app.buttons["replay.indicator.stop"].tap()
-        XCTAssertTrue(app.buttons["replay.request"].waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["replay.indicator.stop"].exists)
+        tapSwitch(app)
+        XCTAssertTrue(app.staticTexts["replay.indicator"].waitForNonExistence(timeout: 3))
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.alerts.firstMatch.exists)
         capture("replay-04-stopped", app)
     }
 
     func testEnglishStopsOnBackgroundWithoutResuming() {
         let app = launch("--replay-english")
-        XCTAssertEqual(app.buttons["replay.request"].label, "Enable")
+        let toggle = app.switches["settings.replay"]
+        XCTAssertEqual(toggle.label, "Share session replay")
         showConsent(app)
-        XCTAssertEqual(app.buttons["replay.agree"].label, "Agree and enable")
+        XCTAssertTrue(app.alerts.firstMatch.buttons["Allow"].exists)
         capture("replay-05-english", app)
-        accept(app)
+        accept(app, button: "Allow")
         capture("replay-06-english-on", app)
         XCUIDevice.shared.press(.home)
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.activate()
-        XCTAssertTrue(app.buttons["replay.request"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["replay.indicator.stop"].exists)
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5))
+        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertFalse(app.staticTexts["replay.indicator"].exists)
     }
 
     func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() {

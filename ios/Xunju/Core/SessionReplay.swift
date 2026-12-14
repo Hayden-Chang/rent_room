@@ -55,7 +55,7 @@ final class ReplaySession {
         enabled = true
     }
 
-    /// Do not begin any collection before both consent and a visible stop control.
+    /// Do not begin collection until the user has consented and the indicator is visible.
     func indicatorAppeared() {
         guard enabled, sdk == nil else { return }
         guard let config = makeConfiguration() else {

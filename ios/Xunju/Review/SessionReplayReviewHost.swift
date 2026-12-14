@@ -60,32 +60,32 @@ struct SessionReplayReviewHost: View {
 
     var body: some View {
         let session = probe.session
-        VStack(spacing: 0) {
-            Text(english ? "Privacy" : "隐私设置")
-                .font(.system(size: 17, weight: .semibold)).frame(height: 48)
-            ScrollView {
-                VStack(spacing: 16) {
-                    SessionReplayCard(enabled: session.enabled, start: session.consent, stop: session.stop)
-                    if example {
-                        XJCard {
-                            VStack(spacing: 12) {
-                                Image("empty-art").resizable().scaledToFit().frame(height: 100)
-                                Text("测试房源 · 晴天花园 302")
-                                Text("模拟备注 123456")
-                            }.frame(maxWidth: .infinity).postHogMask()
-                        }
-                        if probe.image != nil && session.enabled {
-                            Button(selected ? "已选示例" : "选择示例") { selected.toggle() }
-                                .buttonStyle(XJButtonStyle()).accessibilityIdentifier("replay.review.tap")
-                            if probe.touched && selected {
-                                Button("查看本地回放帧") { session.stop(); probe.preview = true }
-                                    .accessibilityIdentifier("replay.review.preview")
-                            }
+        ScrollView {
+            VStack(spacing: 16) {
+                XJCard(verticalPadding: 4) {
+                    SessionReplaySettingsRow(session: session)
+                }
+                if example {
+                    XJCard {
+                        VStack(spacing: 12) {
+                            Image("empty-art").resizable().scaledToFit().frame(height: 100)
+                            Text("测试房源 · 晴天花园 302")
+                            Text("模拟备注 123456")
+                        }.frame(maxWidth: .infinity).postHogMask()
+                    }
+                    if probe.image != nil && session.enabled {
+                        Button(selected ? "已选示例" : "选择示例") { selected.toggle() }
+                            .buttonStyle(XJButtonStyle()).accessibilityIdentifier("replay.review.tap")
+                        if probe.touched && selected {
+                            Button("查看本地回放帧") { session.stop(); probe.preview = true }
+                                .accessibilityIdentifier("replay.review.preview")
                         }
                     }
-                }.padding(16)
-            }.background(XJTheme.background)
+                }
+            }.padding(16)
         }
+        .background(XJTheme.background)
+        .miniNavigation(AppCopy.text("我的", language: english ? .english : .chinese), showsBack: false)
         .modifier(ReplayPresentation(session: session))
         .environment(\.regionalLanguage, english ? .english : .chinese)
         .overlay {
