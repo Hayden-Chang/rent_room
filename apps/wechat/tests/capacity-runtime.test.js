@@ -14,28 +14,42 @@ function runtime(packs=0){
  return {app,load,routes,toasts};
 }
 
-it('routes the second-house action to capacity before requesting a name',async()=>{
- const r=runtime(),id=r.app.service.store.add('归档');r.app.service.store.archive(id,true);r.app.service.store.import([freshHouse('列表')]);
- const home=r.load('home');expect(home.data.houses).toHaveLength(1);await home.add();
- expect(r.routes).toEqual(['/pages/capacity/index?intent=1']);expect(r.app.service.store.capacity().used).toBe(1);
- const page=r.load('capacity',{needed:'1'});expect(page.data).toMatchObject({used:1,limit:1,remaining:0,configured:false});
+it('routes the third-house action to capacity before requesting a name',async()=>{
+ const r=runtime(),id=r.app.service.store.add('归档');r.app.service.store.add('第二套');r.app.service.store.archive(id,true);r.app.service.store.import([freshHouse('列表')]);
+ const home=r.load('home');expect(home.data.houses).toHaveLength(2);await home.add();
+ expect(r.routes).toEqual(['/pages/capacity/index?intent=1']);expect(r.app.service.store.capacity().used).toBe(2);
+ const page=r.load('capacity',{needed:'1'});expect(page.data).toMatchObject({used:2,limit:2,remaining:0,configured:false});
  await page.restore();expect(page.data.error).toContain('暂未开放');
 });
 
 it('imports a complete backup at zero credits without opening purchase',async()=>{
- const r=runtime();r.app.service.store.add('A');
+ const r=runtime();r.app.service.store.add('A');r.app.service.store.add('B');
  const pending={...await readBackup(await makeBackup({houses:[freshHouse('C'),freshHouse('D')]})),fileName:'backup.zip'};r.app.service.selectImport=async()=>pending;
  const page=r.load('import');await vi.waitFor(()=>expect(page.data.ready).toBe(true));await page.commit();
- expect(r.routes).toEqual(['/pages/home/index']);expect(r.app.service.store.get().houses).toHaveLength(3);
+ expect(r.routes).toEqual(['/pages/home/index']);expect(r.app.service.store.get().houses).toHaveLength(4);
  expect(r.app.service.store.capacity().remaining).toBe(0);
 });
 
 it('shows unchanged credits after deleting archives and leaves purchase errors visible without clearing inputs',async()=>{
- const r=runtime(),id=r.app.service.store.add('A');r.app.service.store.archive(id,true);r.app.service.store.remove(id);
+ const r=runtime(),id=r.app.service.store.add('A');r.app.service.store.add('B');r.app.service.store.archive(id,true);r.app.service.store.remove(id);
  const page=r.load('capacity',{needed:'1'});expect(page.data).toMatchObject({remaining:0});
  r.app.pendingHouseName='尚未保存的房源';r.app.service.billing.purchase=async()=>{throw Error('支付结果正在确认');};
  await page.purchase();expect(page.data).toMatchObject({busy:false,error:'支付结果正在确认'});expect(r.app.pendingHouseName).toBe('尚未保存的房源');
  const settings=r.load('settings');expect(settings.data).toMatchObject({remaining:0});
+});
+
+it('keeps independent platform amounts on screen and confirms the displayed price before checkout',async()=>{
+ const r=runtime(),page=r.load('capacity'),billing=r.app.service.billing;
+ const offers=page.data.plans.map((item,i)=>({...item,price:[521,1870,4220][i],displayPrice:['¥5.21','¥18.70','¥42.20'][i]}));
+ billing.snapshot=()=>({configured:true,packs:0,plans:offers});
+ billing.purchase=vi.fn().mockRejectedValue(Error('价格已更新，请确认后重新购买'));
+ page.refresh();
+ expect(page.data.plans.map(item=>item.displayPrice)).toEqual(['¥5.21','¥18.70','¥42.20']);
+ page.select({detail:{plan:'week'}});
+ await page.purchase();
+ expect(billing.purchase).toHaveBeenCalledWith('week',521);
+ expect(page.data.error).toContain('价格已更新');
+ expect(r.routes).toEqual([]);
 });
 
 it('clears an earlier order error when a later automatic refresh succeeds',async()=>{
@@ -58,13 +72,13 @@ it('keeps the latest refresh failure visible without removing confirmed capacity
 });
 
 it('shows remaining credits independently of imported and archived records',()=>{
- const r=runtime(),id=r.app.service.store.add('归档');r.app.service.store.archive(id,true);r.app.service.store.import([freshHouse('正在看')]);
+ const r=runtime(),id=r.app.service.store.add('归档');r.app.service.store.add('第二套');r.app.service.store.archive(id,true);r.app.service.store.import([freshHouse('正在看')]);
  expect(r.load('settings').data).toMatchObject({archived:1,remaining:0});
- expect(r.load('capacity').data).toMatchObject({used:1,limit:1,remaining:0});
+ expect(r.load('capacity').data).toMatchObject({used:2,limit:2,remaining:0});
  r.app.service.store.archive(id,false);expect(r.load('settings').data).toMatchObject({archived:0,remaining:0});
 });
 it('restores at zero credits without opening purchase',async()=>{
- const r=runtime(),id=r.app.service.store.add('归档');r.app.service.store.archive(id,true);
+ const r=runtime(),id=r.app.service.store.add('归档');r.app.service.store.add('第二套');r.app.service.store.archive(id,true);
  const page=r.load('archive');const pending=page.manage({currentTarget:{dataset:{id}},touches:[{clientX:40,clientY:180}]});
  expect(r.app.service.store.house(id).archived).toBe(true);
  page.chooseTouchMenu({detail:{index:0}});await pending;
@@ -76,7 +90,7 @@ it('imports a mixed batch without spending credits and preserves archived copies
  r.app.service.selectImport=async()=>pending;
  const page=r.load('import');await vi.waitFor(()=>expect(page.data.ready).toBe(true));await page.commit();
  expect(r.routes).toEqual(['/pages/home/index']);
- expect(r.app.service.store.capacity()).toMatchObject({used:2,remaining:10});expect(r.app.service.store.get().houses).toHaveLength(3);
+ expect(r.app.service.store.capacity()).toMatchObject({used:2,remaining:11});expect(r.app.service.store.get().houses).toHaveLength(3);
 });
 it('continues a paid create into the normal naming form and allocates only on submit',async()=>{
  const r=runtime(1);r.app.service.store.change(s=>s.xiaoda.intent={kind:'create',houseId:''});const page=r.load('capacity',{intent:'1'});
@@ -95,7 +109,7 @@ it('keeps delayed payment pending and does not navigate until a server-confirmed
 });
 it('does not block new creation because imported houses exceed the old capacity limit',()=>{
  const r=runtime(1);r.app.service.store.import(Array.from({length:15},(_,i)=>freshHouse('导入'+i)));r.app.service.store.change(s=>s.xiaoda.intent={kind:'create',houseId:''});
- const page=r.load('capacity',{intent:'1'});page.resume();expect(r.routes.at(-1)).toBe('/pages/new-house/index');expect(r.app.service.store.capacity().remaining).toBe(11);
+ const page=r.load('capacity',{intent:'1'});page.resume();expect(r.routes.at(-1)).toBe('/pages/new-house/index');expect(r.app.service.store.capacity().remaining).toBe(12);
 });
 it('continues immediately after confirmed purchase without cookie or thank-you state',async()=>{
  const r=runtime(1);r.app.service.store.change(s=>s.xiaoda.intent={kind:'create',houseId:''});const page=r.load('capacity',{intent:'1'});

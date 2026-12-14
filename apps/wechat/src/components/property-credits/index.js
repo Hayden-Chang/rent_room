@@ -1,5 +1,20 @@
-// Presentation only. The page supplies the verified balance and handles payment.
 Component({
- properties:{fromCreation:{type:Boolean,value:false},remaining:{type:Number,value:0},authenticated:{type:Boolean,value:false},busy:{type:Boolean,value:false},pending:{type:Boolean,value:false},error:{type:String,value:''}},
- methods:{purchase(){if(!this.data.busy)this.triggerEvent('purchase');},restore(){if(!this.data.busy)this.triggerEvent('restore');}}
+ properties:{
+  fromCreation:Boolean,remaining:Number,authenticated:Boolean,busy:Boolean,pending:Boolean,error:String,
+  plans:Array,selected:String,unlimited:Boolean,membership:Object,expiry:String
+ },
+ data:{quoted:false},
+ observers:{
+  'plans, selected'(plans,selected){
+   this.setData({quoted:Array.isArray(plans)&&plans.some(item=>item.plan===selected&&item.price>0)});
+  }
+ },
+ methods:{
+  select(event){
+   const plan=event.currentTarget.dataset.plan;
+   if(!this.data.busy&&!this.data.unlimited&&this.data.plans.some(item=>item.plan===plan))this.triggerEvent('select',{plan});
+  },
+  purchase(){if(!this.data.busy&&!this.data.unlimited&&(!this.data.authenticated||this.data.quoted))this.triggerEvent('purchase');},
+  restore(){if(!this.data.busy)this.triggerEvent('restore');}
+ }
 });

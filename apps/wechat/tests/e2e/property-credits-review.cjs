@@ -1,4 +1,3 @@
-// Pool-only rendered component states. Fixture mutation is not user-tap evidence.
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const path=require('node:path');
@@ -19,10 +18,27 @@ const timeout=setTimeout(()=>{console.error('Property credits component review t
   await mini.screenshot({path:path.join(output,name+'.png')});
  }
  try{
-  await render({remaining:7,authenticated:true,busy:false,pending:false,error:''},'credits-wechat-ready');
-  await render({remaining:0,authenticated:true,busy:false,pending:false,error:''},'credits-wechat-empty');
-  await render({remaining:7,authenticated:false,busy:false,pending:false,error:''},'credits-wechat-guest');
-  await render({remaining:7,authenticated:true,busy:false,pending:true,error:''},'credits-wechat-pending');
-  fs.writeFileSync(path.join(output,'credits-scope.json'),JSON.stringify({component:true,realTaps:false,fixtureBalance:[0,7],livePayment:false,productionIntegration:false},null,2));
+  await mini.reLaunch('/pages/review/index');
+  const page=await mini.currentPage();
+  await page.waitFor('#property-credits');
+  const component=await page.$('#property-credits');
+  const initial={remaining:2,authenticated:true,busy:false,pending:false,error:'',unlimited:false,membership:null};
+  await render(initial,'credits-wechat-ready');
+  await render({...initial,remaining:0,membership:{plan:'expired'}},'credits-wechat-empty');
+  await render({...initial,remaining:0,unlimited:true,membership:{plan:'lifetime',legacy:true}},'credits-wechat-legacy');
+  await render({...initial,authenticated:false},'credits-wechat-guest');
+  await render({...initial,pending:true},'credits-wechat-pending');
+  await render(initial,'credits-wechat-restored');
+  const select=async plan=>{
+   const button=await component.$('.plan-'+plan);
+   await button.tap();
+   await page.waitFor(async()=>await page.data('selected')===plan);
+   await mini.screenshot({path:path.join(output,'selected-'+plan+'.png')});
+  };
+  await select('week');
+  await select('lifetime');
+  await (await component.$('.purchase')).tap();
+  await page.waitFor(async()=>await page.data('purchases')===1);
+  fs.writeFileSync(path.join(output,'credits-scope.json'),JSON.stringify({component:true,realTaps:['week','lifetime','purchase'],fixtureBalance:[0,2],livePayment:false,productionIntegration:false},null,2));
  }finally{clearTimeout(timeout);mini.disconnect();}
 })().catch(error=>{console.error(error);process.exit(1);});

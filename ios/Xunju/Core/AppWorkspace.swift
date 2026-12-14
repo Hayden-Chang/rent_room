@@ -89,6 +89,19 @@ final class AppWorkspace {
         }
         #endif
         store.currencyProvider = { [regional] in regional.preferences.currencyCode }
+        if let cached, cached.membership != nil {
+            try store.call("restoreMembership", ["value": cached.membershipContext])
+        }
+    }
+
+    var membershipStatus: MembershipStatus {
+        purchaseBalance?.membership?.current() ?? .free(store.capacity.remaining)
+    }
+    var canCreateHouse: Bool { membershipStatus.unlimited || store.capacity.remaining > 0 }
+    func expireMembershipIfNeeded() {
+        if case .active(_, let end) = purchaseBalance?.membership, end <= Date() {
+            purchaseBalance?.membership = .expired
+        }
     }
 
     static func dataRoot(arguments: [String] = ProcessInfo.processInfo.arguments) throws -> URL {
@@ -149,7 +162,7 @@ final class AppWorkspace {
         try purchaseCache.write(balance)
         if let policy = balance.capacity { try acceptPolicy(policy) }
         try store.call("setPurchaseContext", ["value": .object([
-            "packs": .number(Double(balance.packs)), "account": .string(balance.account)
+            "packs": .number(Double(balance.packs)), "account": .string(balance.account), "membership": balance.membershipContext
         ])])
         purchaseBalance = balance
     }
@@ -176,7 +189,8 @@ final class AppWorkspace {
     }
     func isActivePurchase(_ id: String) -> Bool {
         guard let entry = purchaseLedger?.entries[id] else { return false }
-        return entry.transaction.revocationDate == nil
+        return entry.transaction.revocationDate == nil && entry.transaction.isUpgraded != true
+            && (entry.transaction.expirationDate ?? .distantFuture) > Date()
     }
     var purchaseRevision: Int { purchaseLedger?.revision ?? 0 }
     func recordPurchases(_ transactions: [CapacityTransaction], identity: PurchaseIdentity, snapshotStartedAt: Int? = nil) throws {

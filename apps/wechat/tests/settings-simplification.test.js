@@ -12,7 +12,7 @@ function harness({current,previous,releaseVersion=''}={}){
  if(previous!==undefined)disk.set('/user/xunju/previous.json',previous);
  const write=(p,v)=>{if(full)throw Error('full');disk.set(p,v);};
  const wx={env:{USER_DATA_PATH:'/user'},getFileSystemManager:()=>({mkdirSync(){},accessSync(p){if(!disk.has(p))throw Error('missing');},readFileSync:p=>disk.get(p),writeFileSync:write,copyFileSync:(a,b)=>write(b,disk.get(a)),renameSync(a,b){if(renameFailure)throw Error('rename failed');write(b,disk.get(a));disk.delete(a);}}),getAccountInfoSync:()=>({miniProgram:{version:releaseVersion}}),setNavigationBarTitle(){},navigateBack:vi.fn(),showToast:vi.fn(),showModal:o=>o.success({confirm:confirmation})};
- const context=vm.createContext({wx,App(o){app=o;},Page(o){page=o;},getApp:()=>app,console,setTimeout,clearTimeout});
+ const context=vm.createContext({wx,App(o){app=o;},Page(o){page=o;},getApp:()=>app,console,Date,setTimeout,clearTimeout});
  vm.runInContext(fs.readFileSync('dist/app.js','utf8'),context);app.onLaunch();localPageFixture(app,wx);
  function open(name='settings',options={}){
   page?.onUnload?.();vm.runInContext(fs.readFileSync(`dist/pages/${name}/index.js`,'utf8'),context);
@@ -33,6 +33,22 @@ it('uses a complete checklist for new houses while preserving old custom snapsho
  expect(houseTopics(reloaded.house(id)).flatMap(t=>t.fields)).toHaveLength(301);
  expect(JSON.stringify(reloaded.house(old.id))).toBe(before);
  expect(houseTopics(reloaded.house(old.id)).flatMap(t=>t.fields).some(f=>f.id==='f8_2')).toBe(false);
+});
+
+it('updates an open settings row when the membership expires without a second request',()=>{
+ vi.useFakeTimers();
+ try{
+  const {app,open}=harness(),expiresAt=Math.floor(Date.now()/1000)+3;
+  app.service.store.capacity=()=>Date.now()<expiresAt*1000
+   ?{remaining:0,unlimited:true,membership:{plan:'week',expiresAt}}
+   :{remaining:0,unlimited:false,membership:{plan:'expired'}};
+  const settings=open();
+  expect(settings.data.unlimited).toBe(true);
+  vi.advanceTimersByTime(3000);
+  expect(settings.data.unlimited).toBe(false);
+  expect(settings.data.remaining).toBe(0);
+  settings.onUnload();
+ }finally{vi.useRealTimers();}
 });
 
 it('uses the released mini program version and falls back to the package version in development',()=>{

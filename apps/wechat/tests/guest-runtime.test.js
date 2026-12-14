@@ -11,12 +11,12 @@ function harness(m=accountWx()){
  const launch=()=>{vm.runInContext(appCode,context);app.onLaunch();return app;};launch();
  return {m,launch,get app(){return app;},page(name,args={}){vm.runInContext(fs.readFileSync(`dist/pages/${name}/index.js`,'utf8'),context);page.data=JSON.parse(JSON.stringify(page.data));page.setData=function(values,done){Object.assign(this.data,values);done?.();};page.createSelectorQuery=()=>{const q={select:()=>q,selectViewport:()=>q,boundingClientRect:()=>q,scrollOffset:()=>q,exec:cb=>cb([{left:20,top:50,width:350,height:60},{height:250},{scrollTop:0}])};return q;};page.onLoad?.(args);page.onShow?.();return page;}};
 }
-it('opens home without identity requests and permits the default one local record',async()=>{
- const h=harness();h.m.wx.navigateTo=o=>h.m.routes.push(o.url);h.app.onShow();const home=h.page('home');
+it('opens home without identity requests and permits two free local records',async()=>{
+ const h=harness();h.m.freeCapacity(2);h.m.wx.navigateTo=o=>h.m.routes.push(o.url);h.app.onShow();const home=h.page('home');
  expect(h.app.service).toBeTruthy();expect(home.data.accountReady).toBe(true);expect(h.m.calls.every(c=>c.url?.endsWith('/catalog'))).toBe(true);expect(h.m.tabBarVisible).toBe(true);
  h.m.wx.redirectTo=o=>h.m.routes.push(o.url);await home.add();expect(h.m.routes.at(-1)).toBe('/pages/new-house/index');const form=h.page('new-house');form.input({detail:{value:'未登录记录'}});await form.create();const id=h.app.service.store.get().houses[0].id;
  h.app.service.store.answer(id,'f1_6','value','4200');
- expect(()=>h.app.service.store.add('第二条')).toThrow('点数');
+ h.app.service.store.add('第二条');expect(()=>h.app.service.store.add('第三条')).toThrow('点数');
  const detail=h.page('detail',{id});expect(detail.data.house.id).toBe(id);detail.onUnload();
  h.launch();expect(h.app.service.store.house(id).answers.f1_6.value).toBe('4200');expect(h.m.calls.every(c=>c.url?.endsWith('/catalog'))).toBe(true);
 });
@@ -49,7 +49,7 @@ it('failed login and failed persistence leave local recording usable and preserv
  expect(await h.app.auth.login()).toBe(true);expect(h.app.service.store.house(id)).toBeTruthy();
 });
 it('shows a guest settings login entry without avatar or nickname authorization controls',()=>{
- const h=harness(),page=h.page('settings');expect(page.data.authenticated).toBe(false);expect(page.data.remaining).toBe(1);
+ const h=harness(),page=h.page('settings');expect(page.data.authenticated).toBe(false);expect(page.data.remaining).toBe(2);
  const template=fs.readFileSync('dist/pages/settings/index.wxml','utf8');expect(template).toContain('wx:if="{{authenticated}}"');expect(template).toContain('id="account-login"');
 });
 it('keeps free pages reachable without identity and keeps navigation visible across login and logout',async()=>{

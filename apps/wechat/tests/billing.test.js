@@ -3,13 +3,13 @@ import {createBilling} from '../src/lib/billing.js';
 
 function fixture(options={}){
  let saved=options.saved||'',state='paid',packs=0,account='account-A',failPayment=null,failRequest=false,ready=true,freeLimit=options.freeLimit??null;
- const calls=[],payment={mode:'short_series_goods',signData:'{"offerId":"1450681249","currencyType":"CNY","goodsPrice":199,"buyQuantity":1,"env":0,"productId":"room_capacity_10","outTradeNo":"order-test"}',paySig:'server-signature',signature:'user-signature'};
+ const calls=[],payment={mode:'short_series_goods',signData:'{"offerId":"1450681249","currencyType":"CNY","goodsPrice":2400,"buyQuantity":1,"env":0,"productId":"room_member_year","outTradeNo":"order-test"}',paySig:'server-signature',signature:'user-signature'};
  const api=vi.fn(async(name,args)=>{
   calls.push({name,args});if(name==='login')return {code:'wx-code'};
   if(name==='requestVirtualPayment'){if(failPayment)throw failPayment;return {};}
   if(failRequest)throw Error('network offline');
   const path=args.url.replace('https://capacity.test/api/rent-room','');let data;
-  if(path==='/catalog')data={available:ready,creditVersion:1,iosAvailable:false,product:{id:'room_capacity_10',price:199,size:10}};
+  if(path==='/catalog')data={available:ready,creditVersion:1,iosAvailable:false,plans:[{id:'room_member_year',plan:'year',price:2400,days:365}]};
   else if(path==='/session')data={token:'opaque-token',account,packs};
   else if(path==='/orders')data={orderId:'order-test',status:'unpaid',payment};
   else if(path==='/entitlements')data={packs};
@@ -28,7 +28,7 @@ describe('server-confirmed capacity purchases',()=>{
   const f=fixture();await f.billing.purchase();expect(f.billing.snapshot().packs).toBe(1);
   expect(f.calls.find(c=>c.name==='requestVirtualPayment').args).toEqual(f.payment);
   const checkout=f.calls.find(c=>c.name==='request'&&c.args.url.endsWith('/orders'));
-  expect(checkout.args.data).toMatchObject({productId:'room_capacity_10',platform:'unknown'});
+  expect(checkout.args.data).toMatchObject({productId:'room_member_year',platform:'unknown'});
   expect(checkout.args.data.price).toBeUndefined();expect(f.cache()).not.toContain('opaque-token');expect(f.cache()).not.toContain('signature');
  });
  it('never grants capacity from the client success callback alone',async()=>{
@@ -91,10 +91,27 @@ describe('server-confirmed capacity purchases',()=>{
   expect(f.calls.some(c=>c.name==='request'&&c.args.url.endsWith('/orders'))).toBe(false);
   release();await Promise.all([refresh,purchase]);expect(f.billing.snapshot().packs).toBe(1);
  });
+ it('removes an unconfirmed quote when the server cannot recheck it before creating an order',async()=>{
+  const f=fixture(),original=f.api.getMockImplementation();
+  f.api.mockImplementation(async(name,args)=>{
+   if(name==='request'&&args.url.endsWith('/orders')){
+    f.unavailable();
+    return {statusCode:503,data:{detail:{code:'RENT_ROOM_UNAVAILABLE',message:'会员价格暂不可用，请刷新后重试'}}};
+   }
+   return original(name,args);
+  });
+  await f.billing.refreshRules();
+  await expect(f.billing.purchase('year',2400)).rejects.toThrow('价格暂不可用');
+  expect(f.billing.snapshot()).toMatchObject({pending:false,available:false});
+  expect(f.billing.snapshot().plans[1].price).toBeNull();
+  expect(f.calls.some(c=>c.name==='requestVirtualPayment')).toBe(false);
+ });
  it('refuses a signed checkout for a different price before invoking payment',async()=>{
-  const f=fixture();f.payment.signData=f.payment.signData.replace('199','1990');
+  const f=fixture();f.payment.signData=f.payment.signData.replace('2400','24000');
   await expect(f.billing.purchase()).rejects.toThrow('支付金额或商品不一致');
   expect(f.calls.some(c=>c.name==='requestVirtualPayment')).toBe(false);expect(f.billing.snapshot().packs).toBe(0);
+  expect(f.billing.snapshot().pending).toBe(false);
+  expect(f.calls.filter(c=>c.name==='request'&&c.args.url.endsWith('/catalog'))).toHaveLength(2);
  });
  it('does not silently succeed when service configuration is missing',async()=>{
   const billing=createBilling(async()=>{throw Error('should not call');});await expect(billing.purchase()).rejects.toThrow('暂未开放');
@@ -110,8 +127,8 @@ describe('server-confirmed capacity purchases',()=>{
  });
  it('rejects a stale catalog product before creating an order',async()=>{
   const f=fixture(),original=f.api.getMockImplementation();
-  f.api.mockImplementation(async(name,args)=>{const r=await original(name,args);if(name==='request'&&args.url.endsWith('/catalog'))r.data.product.id='house-capacity-10';return r;});
-  await expect(f.billing.purchase()).rejects.toThrow('房源包信息已更新');
+  f.api.mockImplementation(async(name,args)=>{const r=await original(name,args);if(name==='request'&&args.url.endsWith('/catalog'))r.data.plans[0].id='house-capacity-10';return r;});
+  await expect(f.billing.purchase()).rejects.toThrow('会员方案已更新');
   expect(f.calls.some(c=>c.name==='request'&&c.args.url.endsWith('/orders'))).toBe(false);
  });
 });

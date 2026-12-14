@@ -6,6 +6,7 @@ const root=fileURLToPath(new URL('../../',import.meta.url));
 const output=path.join(root,'artifacts/property-credits-review');
 await fs.mkdir(output,{recursive:true});
 await fs.cp(path.join(root,'tests/fixtures/property-credits'),output,{recursive:true});
+await build({entryPoints:[path.join(root,'tests/fixtures/property-credits/pages/review/index.js')],outfile:path.join(output,'pages/review/index.js'),bundle:true,format:'iife',platform:'browser',target:'es2018'});
 await fs.cp(path.join(root,'src/components/property-credits'),path.join(output,'components/property-credits'),{recursive:true});
 await fs.cp(path.join(root,'src/components/xiaoda'),path.join(output,'components/xiaoda'),{recursive:true});
 await fs.cp(path.join(root,'src/assets/xiaoda'),path.join(output,'assets/xiaoda'),{recursive:true});

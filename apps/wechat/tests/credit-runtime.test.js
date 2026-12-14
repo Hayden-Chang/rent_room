@@ -6,6 +6,39 @@ import {emptyState,freshHouse} from '../src/lib/model.js';
 
 const code=buildSync({entryPoints:['src/app.js'],bundle:true,write:false,format:'cjs',platform:'browser',target:'es2018',define:{__WECHAT_API_URL__:JSON.stringify('https://credit.test/api/rent-room')}}).outputFiles[0].text;
 function app(m){let value;vm.runInNewContext(code,{wx:m.wx,App:v=>{value=v;},console,setTimeout,clearTimeout});value.onLaunch();return value;}
+
+it('keeps unlimited membership separate from points, retires unused credits at expiry and never loans them to a guest',async()=>{
+ const mock=accountWx();mock.freeCapacity(2);
+ const instance=app(mock);expect(instance.service.store.capacity().remaining).toBe(2);
+ const expiresAt=Math.floor(Date.now()/1000)+3600;
+ let active=true;
+ const credits=()=>({version:1,migrated:true,freeRemaining:0,remaining:0,unlimited:active,membership:active?{plan:'week',expiresAt}:{plan:'expired'}});
+ mock.respond(options=>{
+  if(options.url.endsWith('/credits/operations')){
+   const {requestId,action}=options.data;
+   if(!active&&action==='reserve')return {statusCode:409,data:{detail:{code:'HOUSE_CAPACITY',message:'房源点数不足'}}};
+   return {statusCode:200,data:{credits:credits(),operation:{requestId,state:action==='reserve'?'reserved':action==='commit'?'committed':'cancelled'}}};
+  }
+  const response=mock.defaultResponse(options);
+  if(!options.url.endsWith('/catalog'))response.data.credits=credits();
+  return response;
+ });
+ expect(await instance.auth.login()).toBe(true);
+ const service=instance.service;
+ expect(service.store.checkCapacity(999).unlimited).toBe(true);
+ for(let index=0;index<3;index++)await service.createHouse('会员房源'+index);
+ expect(service.store.capacity()).toMatchObject({unlimited:true,remaining:0});
+ active=false;await service.billing.refresh();
+ expect(service.store.capacity()).toMatchObject({remaining:0,unlimited:false,membership:{plan:'expired'}});
+ expect(()=>service.store.checkCapacity()).toThrow('不足');
+ await expect(service.createHouse('到期之后')).rejects.toThrow('不足');
+ const first=service.store.get().houses[0];service.store.edit(first.id,house=>{house.summary='仍可编辑';});
+ expect(service.store.get().houses).toHaveLength(3);
+ instance.auth.logout();expect(instance.service.store.capacity().remaining).toBe(0);
+ expect(await instance.auth.login()).toBe(true);
+ expect(instance.service.store.house(first.id).summary).toBe('仍可编辑');
+ expect(instance.service.store.capacity().remaining).toBe(0);
+});
 function legacy(m,count){const houses=Array.from({length:count},(_,n)=>freshHouse('原房源'+n));houses[0].summary='原备注';m.disk.set('/user/xunju/state.json',JSON.stringify({...emptyState(),houses}));return houses;}
 
 it('converts the remaining purchased capacity once across restart and two new devices',async()=>{

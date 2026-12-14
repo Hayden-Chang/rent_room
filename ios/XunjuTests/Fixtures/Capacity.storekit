@@ -15,13 +15,66 @@
       "productID": "com.keeline.xunju.ios.capacity10",
       "referenceName": "Local capacity test",
       "type": "Consumable"
+    },
+    {
+      "displayPrice": "48.00",
+      "familyShareable": false,
+      "internalID": "1000048",
+      "localizations": [
+        { "description": "Unlimited properties", "displayName": "Lifetime", "locale": "en_US" }
+      ],
+      "productID": "com.keeline.xunju.ios.membership.lifetime",
+      "referenceName": "Lifetime",
+      "type": "NonConsumable"
     }
   ],
   "settings": {
-    "_storefront": "USA",
+    "_storefront": "CHN",
     "_timeRate": 0
   },
-  "subscriptionGroups": [],
+  "subscriptionGroups": [
+    {
+      "id": "1000001",
+      "localizations": [],
+      "name": "Property membership",
+      "subscriptions": [
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "6.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "1000006",
+          "introductoryOffer": null,
+          "localizations": [
+            { "description": "Unlimited properties for a week", "displayName": "Weekly", "locale": "en_US" }
+          ],
+          "productID": "com.keeline.xunju.ios.membership.week",
+          "recurringSubscriptionPeriod": "P1W",
+          "referenceName": "Weekly",
+          "subscriptionGroupID": "1000001",
+          "type": "RecurringSubscription"
+        },
+        {
+          "adHocOffers": [],
+          "codeOffers": [],
+          "displayPrice": "24.00",
+          "familyShareable": false,
+          "groupNumber": 1,
+          "internalID": "1000024",
+          "introductoryOffer": null,
+          "localizations": [
+            { "description": "Unlimited properties for a year", "displayName": "Yearly", "locale": "en_US" }
+          ],
+          "productID": "com.keeline.xunju.ios.membership.year",
+          "recurringSubscriptionPeriod": "P1Y",
+          "referenceName": "Yearly",
+          "subscriptionGroupID": "1000001",
+          "type": "RecurringSubscription"
+        }
+      ]
+    }
+  ],
   "nonRenewingSubscriptions": [],
   "version": {
     "major": 2,

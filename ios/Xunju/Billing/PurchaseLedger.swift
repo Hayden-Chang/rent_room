@@ -4,24 +4,42 @@ import Foundation
 /// Revisions are local serialization markers, not server-provided entitlements.
 struct PurchaseLedger: Codable {
     static let productID = "com.keeline.xunju.ios.capacity10"
+    static func recognizes(_ id: String) -> Bool {
+        id == productID || MembershipPlan(productID: id) != nil
+    }
     struct Entry: Codable { let transaction: CapacityTransaction; let revision: Int }
     let account: String
     let environment: String
     var revision: Int = 0
     var entries: [String: Entry] = [:]
+    var retiredFreeCredits: Bool?
 
     func balance(policy: CapacityPolicy) throws -> CapacityBalance {
         var packs = 0
+        var purchasedLifetime = false
+        var subscription: (plan: MembershipPlan, end: Date)?
         for entry in entries.values {
             let transaction = entry.transaction
             guard transaction.quantity > 0, transaction.quantity <= 10_000,
-                  transaction.productID == Self.productID, transaction.environment == environment else {
+                  Self.recognizes(transaction.productID), transaction.environment == environment else {
                 throw CoreFailure(message: "购买记录无效，请恢复容量")
             }
-            if transaction.revocationDate == nil { packs += transaction.quantity }
+            guard transaction.revocationDate == nil, transaction.isUpgraded != true else { continue }
+            if transaction.productID == Self.productID {
+                packs += transaction.quantity
+            } else if let plan = MembershipPlan(productID: transaction.productID) {
+                if plan == .lifetime { purchasedLifetime = true }
+                else if let end = transaction.expirationDate, end > (subscription?.end ?? .distantPast) {
+                    subscription = (plan, end)
+                }
+            }
         }
+        let membership: MembershipStatus?
+        if packs > 0 || purchasedLifetime { membership = .lifetime(legacy: packs > 0) }
+        else if let subscription { membership = .active(subscription.plan, subscription.end) }
+        else { membership = retiredFreeCredits == true ? .expired : nil }
         return try CapacityBalance(account: account, environment: environment, packs: packs,
-            limit: policy.freeLimit + packs * 10, revision: revision, capacity: policy).validated()
+            limit: policy.freeLimit + packs * 10, revision: revision, capacity: policy, membership: membership).validated()
     }
 
     mutating func apply(_ transactions: [CapacityTransaction], identity: PurchaseIdentity,
@@ -32,11 +50,19 @@ struct PurchaseLedger: Codable {
         }
         let nextRevision = max(revision, minimumRevision) + 1
         var updated: [String: Entry] = snapshotStartedAt == nil ? entries : [:]
-        for transaction in transactions where transaction.productID == Self.productID {
+        for transaction in transactions where Self.recognizes(transaction.productID) {
             guard transaction.environment == environment, transaction.appTransactionID == identity.appTransactionID,
                   !transaction.id.isEmpty, transaction.quantity > 0, transaction.quantity <= 10_000 else {
                 throw CoreFailure(message: "请使用购买时的 App Store 账号恢复容量")
             }
+            if let plan = MembershipPlan(productID: transaction.productID) {
+                guard transaction.quantity == 1, (plan == .lifetime) == (transaction.expirationDate == nil),
+                      transaction.expirationDate.map({ $0 > (transaction.purchaseDate ?? .distantPast) }) ?? true else {
+                    throw CoreFailure(message: "会员购买记录无效，请恢复购买")
+                }
+            }
+            if let old = updated[transaction.id] ?? entries[transaction.id],
+               old.transaction.productID != transaction.productID { throw CoreFailure(message: "会员购买记录无效，请恢复购买") }
             if let old = updated[transaction.id] ?? entries[transaction.id],
                old.transaction.signedDate > transaction.signedDate ||
                (old.transaction.signedDate == transaction.signedDate && old.transaction.revocationDate != nil) {
@@ -54,6 +80,7 @@ struct PurchaseLedger: Codable {
                 updated[id] = entry
             }
         }
+        if !updated.isEmpty { retiredFreeCredits = true }
         entries = updated; revision = nextRevision
     }
 }

@@ -17,16 +17,20 @@ import XCTest
         XCTAssertFalse(currencyPrompt.exists, "Currency choice must persist across a process relaunch")
         if openCapacity {
             app.buttons["tab.我的"].tap(); app.buttons["local-settings.capacity"].tap()
-            XCTAssertTrue(app.buttons["credits.purchase"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["membership.restore"].waitForExistence(timeout: 5))
         }
         return app
     }
     private func waitCredits(_ count: Int, _ app: XCUIApplication) {
-        let ready = expectation(for: NSPredicate(format: "label MATCHES %@", "^\(count)[^0-9]*$"), evaluatedWith: app.staticTexts["credits.balance"])
+        let ready = expectation(for: NSPredicate(format: "label MATCHES %@", "^\(count)[^0-9]*$"), evaluatedWith: app.staticTexts["membership.balance"])
+        wait(for: [ready], timeout: 8)
+    }
+    private func waitUnlimited(_ app: XCUIApplication) {
+        let ready = expectation(for: NSPredicate(format: "label == %@", "无限点数"), evaluatedWith: app.staticTexts["membership.balance"])
         wait(for: [ready], timeout: 8)
     }
     private func idle(_ app: XCUIApplication) {
-        let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["credits.restore"])
+        let ready = expectation(for: NSPredicate(format: "enabled == true"), evaluatedWith: app.buttons["membership.restore"])
         wait(for: [ready], timeout: 8)
     }
     private func waitShortageReminder(_ app: XCUIApplication) {
@@ -35,7 +39,7 @@ import XCTest
         XCTAssertEqual(message.label, "你的房源点数不够啦～")
         let complete = expectation(for: NSPredicate(format: "value == %@", "完整显示"), evaluatedWith: message)
         wait(for: [complete], timeout: 3)
-        XCTAssertLessThan(message.frame.maxY, app.staticTexts["credits.balance"].frame.minY)
+        XCTAssertLessThan(message.frame.maxY, app.staticTexts["membership.balance"].frame.minY)
     }
     private func capture(_ name: String, _ app: XCUIApplication) {
         let attachment = XCTAttachment(screenshot: app.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
@@ -44,10 +48,10 @@ import XCTest
         let app = launch(UUID().uuidString, mode: "zero", openCapacity: false)
         XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 5))
         app.buttons["home.add"].tap()
-        let buy = app.buttons["credits.purchase"]
+        let buy = app.buttons["membership.purchase"]
         XCTAssertTrue(buy.waitForExistence(timeout: 5)); idle(app); waitCredits(0, app)
-        XCTAssertEqual(buy.label, "¥9.90 购买 10 点")
-        XCTAssertEqual(app.staticTexts["credits.rules"].label, "1 点 = 1 套新增房源")
+        XCTAssertEqual(buy.label, "订阅年会员 · ¥24/年")
+        XCTAssertTrue(app.staticTexts["开通会员，无限房源数量"].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '小饼干' OR label CONTAINS '🍪' OR label CONTAINS '已转换'")).firstMatch.exists)
         XCTAssertFalse(app.buttons["先等等"].exists)
         XCTAssertFalse(app.textFields["prompt.text"].exists)
@@ -64,34 +68,71 @@ import XCTest
         app.navigationBackButton.tap(); app.buttons["tab.房源"].tap()
         app.buttons["home.add"].tap(); waitCredits(0, app)
         waitShortageReminder(app)
-        XCTAssertEqual(buy.label, "¥9.90 购买 10 点")
+        XCTAssertEqual(buy.label, "订阅年会员 · ¥24/年")
     }
     func testPendingPurchaseDoesNotGrantAndRestoresOnceAcrossProcessRelaunch() {
         let id = UUID().uuidString, app = launch(id, mode: "pending")
-        idle(app); XCTAssertEqual(app.buttons["credits.purchase"].label, "¥9.90 购买 10 点")
+        idle(app); XCTAssertEqual(app.buttons["membership.purchase"].label, "订阅年会员 · ¥24/年")
         XCTAssertFalse(app.otherElements["xiaoda.message"].exists)
-        app.buttons["credits.purchase"].tap()
-        XCTAssertTrue(app.staticTexts["credits.pending"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["credits.purchase"].isEnabled); waitCredits(2, app)
+        app.buttons["membership.purchase"].tap()
+        XCTAssertTrue(app.staticTexts["membership.pending"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["membership.purchase"].isEnabled); waitCredits(2, app)
         capture("95-capacity-unconfirmed-no-grant", app)
-        app.buttons["credits.restore"].tap(); waitCredits(12, app); idle(app)
-        XCTAssertFalse(app.staticTexts["credits.pending"].exists)
+        app.buttons["membership.restore"].tap(); waitUnlimited(app); idle(app)
+        XCTAssertFalse(app.staticTexts["membership.pending"].exists)
         capture("96-capacity-locally-confirmed", app)
         app.terminate()
-        let reopened = launch(id, mode: "pending", firstLaunch: false); idle(reopened); waitCredits(12, reopened)
-        reopened.buttons["credits.restore"].tap(); idle(reopened); waitCredits(12, reopened)
+        let reopened = launch(id, mode: "pending", firstLaunch: false); idle(reopened); waitUnlimited(reopened)
+        reopened.buttons["membership.restore"].tap(); idle(reopened); waitUnlimited(reopened)
         capture("97-capacity-relaunch-restore-idempotent", reopened)
     }
-    func testCancellationRefundAndUnavailableProductPreserveOverCapacityHouses() {
+    func testMembershipPlatformOffersAndSelection() {
+        let app = launch(UUID().uuidString, mode: "success")
+        idle(app); waitCredits(2, app)
+        let buy = app.buttons["membership.purchase"]
+        for (plan, label) in [("week", "订阅周会员 · ¥6/周"), ("year", "订阅年会员 · ¥24/年"), ("lifetime", "永久买断 · ¥48")] {
+            app.buttons["membership." + plan].tap()
+            XCTAssertEqual(buy.label, label)
+            XCTAssertTrue(buy.isEnabled)
+            let fullScreen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            fullScreen.name = "membership-" + plan
+            fullScreen.lifetime = .keepAlways
+            add(fullScreen)
+        }
+    }
+    func testMembershipEntryAndRestoredLegacyAndExpiredStates() {
+        for mode in ["success", "legacy", "expired"] {
+            let app = launch(UUID().uuidString, mode: mode)
+            idle(app)
+            if mode == "legacy" {
+                waitUnlimited(app)
+                XCTAssertTrue(app.staticTexts["永久会员"].exists)
+                XCTAssertFalse(app.buttons["membership.purchase"].exists)
+            } else {
+                waitCredits(mode == "expired" ? 0 : 2, app)
+                XCTAssertTrue(app.buttons["membership.purchase"].isEnabled)
+                XCTAssertFalse(app.staticTexts["membership.terms"].exists)
+            }
+            capture("membership-" + mode, app)
+            app.navigationBackButton.tap()
+            let entry = app.buttons["local-settings.capacity"]
+            XCTAssertTrue(entry.waitForExistence(timeout: 5))
+            XCTAssertTrue(entry.label.contains("房源会员"))
+            XCTAssertTrue(entry.label.contains(mode == "legacy" ? "无限点数" : mode == "expired" ? "0 点" : "2 点"))
+            capture("settings-" + mode, app)
+            app.terminate()
+        }
+    }
+    func testRefundAndUnavailableProductPreserveOverCapacityHouses() {
         let id = UUID().uuidString, app = launch(id, mode: "refund")
-        idle(app); waitCredits(9, app)
-        app.buttons["credits.purchase"].tap(); idle(app); waitCredits(9, app)
-        XCTAssertFalse(app.staticTexts["credits.error"].exists)
-        app.buttons["credits.restore"].tap(); idle(app); waitCredits(0, app)
+        idle(app); waitUnlimited(app)
+        XCTAssertFalse(app.buttons["membership.purchase"].exists)
+        XCTAssertFalse(app.staticTexts["membership.error"].exists)
+        app.buttons["membership.restore"].tap(); idle(app); waitCredits(0, app)
         capture("98-capacity-refund-retains-houses", app)
         app.terminate()
         let reopened = launch(id, mode: "unavailable", firstLaunch: false); idle(reopened); waitCredits(0, reopened)
-        XCTAssertFalse(reopened.buttons["credits.purchase"].isEnabled)
+        XCTAssertFalse(reopened.buttons["membership.purchase"].isEnabled)
         capture("99-capacity-unavailable-retains-houses", reopened)
         reopened.navigationBackButton.tap(); reopened.buttons["tab.房源"].tap()
         for i in 1...3 { XCTAssertTrue(reopened.staticTexts["退款保留\(i)"].exists) }
@@ -129,11 +170,11 @@ import XCTest
         }
         app.buttons["home.add"].tap(); waitCredits(0, app); idle(app)
         waitShortageReminder(app)
-        app.buttons["credits.purchase"].tap(); XCTAssertTrue(app.staticTexts["credits.pending"].waitForExistence(timeout: 5))
+        app.buttons["membership.purchase"].tap(); XCTAssertTrue(app.staticTexts["membership.pending"].waitForExistence(timeout: 5))
         waitCredits(0, app); XCTAssertFalse(app.textFields["prompt.text"].exists)
         waitShortageReminder(app)
         capture("new-property-pending-credits-reminder", app)
-        app.buttons["credits.restore"].tap()
+        app.buttons["membership.restore"].tap()
         let name = app.textFields["prompt.text"]; XCTAssertTrue(name.waitForExistence(timeout: 12))
         XCTAssertEqual(name.value as? String, "第3套")
         XCTAssertEqual(app.otherElements["xiaoda.message"].label, "给这套房源起个名字吧～")
