@@ -8,26 +8,19 @@ struct SessionReplaySettingsRow: View {
     var body: some View {
         let english = language == .english
         let title = english ? "Share usage data" : "分享使用数据"
-        let detail = english
+        let hint = english
             ? "Share masked screenshots, taps and an anonymous ID with PostHog for session replay. Sharing stops in the background."
             : "向 PostHog 分享脱敏截图、触摸位置和匿名标识，用于回放本次操作。切到后台即停止。"
-        Toggle(isOn: Binding(
+        Toggle(title, isOn: Binding(
             get: { session.enabled },
             set: { value in
                 if value { session.consent(isForeground: phase == .active) } else { session.stop() }
             }
-        )) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(.system(size: 14, weight: .medium))
-                Text(detail).font(.caption).foregroundStyle(XJTheme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .padding(.vertical, 8)
-        }
+        ))
+        .font(.system(size: 14, weight: .medium))
         .toggleStyle(MPSwitchStyle())
         .frame(minHeight: 50)
-        .accessibilityLabel(title)
-        .accessibilityHint(detail)
+        .accessibilityHint(hint)
         .accessibilityIdentifier("settings.replay")
     }
 }

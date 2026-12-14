@@ -10,6 +10,7 @@ final class SessionReplayUITests: XCTestCase {
         let toggle = app.switches["settings.replay"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 10))
         XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertLessThanOrEqual(toggle.frame.height, 51, "Expected the standard 50 pt settings row without a subtitle")
         assertNoPromptOrBadge(app)
         return app
     }
@@ -41,11 +42,12 @@ final class SessionReplayUITests: XCTestCase {
     func testOneTapEnablesAndDisablesSharingWithoutPrompt() {
         let app = launch()
         let toggle = app.switches["settings.replay"]
-        let originalY = toggle.frame.minY
+        let originalFrame = toggle.frame
         XCTAssertEqual(toggle.label, "分享使用数据")
         capture("replay-01-off", app)
         tapSwitch(app, expectOn: true)
-        XCTAssertEqual(toggle.frame.minY, originalY, accuracy: 1)
+        XCTAssertEqual(toggle.frame.minY, originalFrame.minY, accuracy: 1)
+        XCTAssertEqual(toggle.frame.height, originalFrame.height, accuracy: 1)
         capture("replay-02-enabled", app)
         tapSwitch(app, expectOn: false)
         capture("replay-03-stopped", app)
