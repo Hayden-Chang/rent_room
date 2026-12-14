@@ -1,3 +1,4 @@
+import {navigate} from '../../lib/navigation.js';
 import {withAppShare} from '../../lib/share.js';
 import {protectedPage} from '../../lib/auth-page.js';
 import {uid} from '../../lib/model.js';
@@ -10,7 +11,7 @@ Page(withAppShare(protectedPage({
     this.staged = []; this.unloaded = false; this.isNew = !options.issueId;
     const house = service().store.house(options.id);
     if (!house || (!this.isNew && !house.issues?.some(item => item.id === options.issueId)) || (this.isNew && house.archived)) {
-      notify('房源或问题不可编辑，请返回查看'); wx.navigateBack(); return;
+      notify('房源或问题不可编辑，请返回查看'); navigate('navigateBack'); return;
     }
     const id = options.issueId || uid(), draft = issueDraft(house, id);
     this.original = JSON.stringify(draft);

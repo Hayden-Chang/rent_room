@@ -20,7 +20,7 @@ export function prepareCreditMigration(fs,root,account) {
   io.write('credit-migration-input.json',{account,active});return active;
 }
 
-export function createCreditClient({fs,root,billing,createLocal,ensureActive,migrationActive}) {
+export function createCreditClient({fs,root,billing,createLocal,ensureActive,migrationActive,log}) {
   const io=files(fs,root);let busy=null;
   const save=value=>io.write('credit-creation.json',value);
   function pending(){
@@ -41,7 +41,7 @@ export function createCreditClient({fs,root,billing,createLocal,ensureActive,mig
   }
   async function initialize() {
     ensureActive();await billing.migrateCredits(migrationActive);ensureActive();// Settlement can wait while offline; existing local records remain usable.
-    try{await recover();}catch{}
+    try{await recover();}catch(error){log?.fail('credits.recover',error);}
   }
   async function create(name) {
     if(busy)return busy;
@@ -55,18 +55,18 @@ export function createCreditClient({fs,root,billing,createLocal,ensureActive,mig
         const result=await billing.creditOperation(value.requestId,'reserve');ensureActive();
         if(result.operation.state!=='reserved')throw Error('新建请求已结束，请重试');
         createLocal(name,value.houseId,value.requestId);
-        try{save({...value,saved:true});}catch{}
+        try{save({...value,saved:true});}catch(error){log?.fail('credits.journal',error);}
       } catch(error) {
         // If the request outcome is unknown, cancellation leaves a server-side
         // tombstone. A late reservation cannot charge this request afterward.
-        try{await recover();}catch{}
+        try{await recover();}catch(error){log?.fail('credits.recover',error);}
         throw error;
       }
       // A saved house remains successful even when the commit ACK is delayed.
       // Its reservation already holds the point; startup/retry settles once.
-      try{await recover();}catch{}
+      try{await recover();}catch(error){log?.fail('credits.recover',error);}
       return value.houseId;
-    })().finally(()=>{busy=null;});return busy;
+    })().catch(error=>{log?.fail('credits.create',error);throw error;}).finally(()=>{busy=null;});return busy;
   }
   return {initialize,create,recover};
 }

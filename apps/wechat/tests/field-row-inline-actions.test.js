@@ -11,7 +11,7 @@ it.each(['flag','note','media'])('an exposed %s button has its own touch boundar
  expect(button).toContain('catchtouchstart="start"');expect(button).toContain('catchtap="trayAction"');
  const c=row(),before=structuredClone(c.data.field);c.start(point(220));c.move(point(80));c.end(point(80));
  c.start(point(100));c.end(point(100));c.trayAction(tap(action));c.trayAction(tap(action));
- expect(c.events).toEqual([{name:'action',detail:{id:'window',action}}]);expect(c.data.offset).toBe(0);expect(c.data.field).toEqual(before);
+ expect(c.events).toEqual([{name:'action',detail:{id:'window',action,...(action==='media'?{gesture:'tap'}:{})}}]);expect(c.data.offset).toBe(0);expect(c.data.field).toEqual(before);
 });
 it('a button ignores the gesture-ending tap and stale taps after right-swipe dismissal',()=>{
  vi.useFakeTimers();try{
@@ -45,7 +45,7 @@ it('routes the three buttons into the page, preserving the answer and attachment
  press('flag');expect(store.house(id).answers.f1_1.issueFlag).toBe(true);
  press('note');expect(page.data.sheet).toBe('note');expect(page.data.noteId).toBe('f1_1');expect(page.data.note).toBe('原备注');
  page.note({detail:{value:'新备注\n第二行'}});page.saveNote();
- press('media');await Promise.resolve();expect(mediaCalls).toEqual([[id,'f1_1']]);
+ press('media');await Promise.resolve();expect(mediaCalls).toEqual([[id,'f1_1','tap']]);
  press('flag');const reloaded=createStore(adapter).house(id);
  expect(reloaded.answers.f1_1).toMatchObject({value:'原地址',note:'新备注\n第二行',issueFlag:false});
  expect(reloaded.media).toEqual([{id:'photo',type:'image',path:'/fixture.png',fieldId:'f1_1'}]);page.onUnload();

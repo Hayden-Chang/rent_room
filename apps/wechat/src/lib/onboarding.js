@@ -1,3 +1,4 @@
+import {navigate} from './navigation.js';
 import {formView,houseTopics} from './model.js';
 import {progress,completionPrompt} from './xiaoda-flow.js';
 import {xiaodaEnabled,localDay} from './xiaoda-state.js';
@@ -196,7 +197,7 @@ export const coachMethods={
   if(service().store.status().error){notify(service().store.status().error);return;}
   if(prompt.completed&&service().store.house(this.data.id)?.xiaoda?.prompt?.id!==prompt.id){this.syncFilling();return;}
   try{
-   if(prompt.kind==='return'){service().store.change(s=>s.xiaoda.returnGuide=true,true);this.clearFilling();wx.navigateBack();return;}
+   if(prompt.kind==='return'){service().store.change(s=>s.xiaoda.returnGuide=true,true);this.clearFilling();navigate('navigateBack');return;}
    const rows=progress(service().store.house(this.data.id)),target=rows.find(r=>r.category===prompt.target&&!r.complete);if(!target){this.clearFilling();return;}
    service().store.edit(this.data.id,h=>{if(prompt.kind==='intro')h.xiaoda.intro='done';delete h.xiaoda.prompt;},true);
    this.cancelFillingTransition();this.fillReturn=null;this.fillAccepting=true;

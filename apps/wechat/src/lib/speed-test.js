@@ -5,8 +5,8 @@ const TARGET_MS=8000,DEADLINE_MS=15000;
 const error=(code,message)=>Object.assign(new Error(message),{code});
 
 // Only completed, validated byte ranges count. No cached app response or guessed rate.
-export function startSpeedTest(api,onProgress=()=>{},now=()=>Date.now()) {
-  let stopped=false,task=null,rejectRequest=null,deadline;
+export function startSpeedTest(api,onProgress=()=>{},now=()=>Date.now(),log) {
+  let stopped=false,task=null,rejectRequest=null,deadline,nativeFailure,statusCode;
   const cancel=()=>{
     if(stopped)return;
     stopped=true;
@@ -15,6 +15,7 @@ export function startSpeedTest(api,onProgress=()=>{},now=()=>Date.now()) {
   };
   const started=now();
   function range(offset,size) {
+    statusCode=undefined;
     return new Promise((resolve,reject)=>{
       let finished=false,headersChecked=false;
       const end=offset+size-1;
@@ -32,10 +33,11 @@ export function startSpeedTest(api,onProgress=()=>{},now=()=>Date.now()) {
       try {
         task=api.request({url:SPEED_URL,method:'GET',responseType:'arraybuffer',enableCache:false,timeout:Math.min(8000,Math.max(1,DEADLINE_MS-(now()-started))),header:{Range:`bytes=${offset}-${end}`},
           success(res){
+            statusCode=res.statusCode;
             if(!headersChecked||!validate(res.statusCode,res.header)||res.data?.byteLength!==size){finish(error('response','测速服务返回异常，请稍后重试'));return;}
             finish(null,size);
           },
-          fail(res){finish(error('network',/domain list|合法域名/i.test(res.errMsg||'')?'测速服务暂未开通，请手动填写':'网络连接失败或超时，请稍后重试'));}
+          fail(res){if(finished)return;nativeFailure=res;finish(error('network',/domain list|合法域名/i.test(res.errMsg||'')?'测速服务暂未开通，请手动填写':'网络连接失败或超时，请稍后重试'));}
         });
         if(typeof task.onHeadersReceived!=='function'){
           finish(error('unsupported','微信版本暂不支持测速，请升级后重试'));task.abort();return;
@@ -43,10 +45,11 @@ export function startSpeedTest(api,onProgress=()=>{},now=()=>Date.now()) {
         // Abort before downloading a full 4 GiB object if the server ignores Range.
         task.onHeadersReceived(res=>{
           if(finished)return;
+          statusCode=res.statusCode;
           headersChecked=!!validate(res.statusCode===undefined?206:res.statusCode,res.header);
           if(!headersChecked){finish(error('response','测速服务返回异常，请稍后重试'));task.abort();}
         });
-      }catch(e){finish(error('network','测速未能启动，请稍后重试'));task?.abort();}
+      }catch(e){nativeFailure=e;finish(error('network','测速未能启动，请稍后重试'));task?.abort();}
     });
   }
   const promise=(async()=>{
@@ -68,6 +71,9 @@ export function startSpeedTest(api,onProgress=()=>{},now=()=>Date.now()) {
       const elapsed=now()-started,mbps=bytes*8/elapsed/1000;
       if(elapsed<500||samples<2||!Number.isFinite(mbps)||mbps<=0)throw error('sample','有效测速数据不足，请重试');
       return {mbps:Number(mbps.toFixed(2)),bytes,elapsed};
+    }catch(e){
+      if(e.code!=='cancelled')log?.fail('speed.test',nativeFailure||e,{statusCode,stage:e.code});
+      throw e;
     }finally{stopped=true;clearTimeout(deadline);task=null;rejectRequest=null;}
   })();
   return {promise,cancel};

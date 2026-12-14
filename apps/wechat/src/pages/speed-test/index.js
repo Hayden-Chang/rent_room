@@ -1,3 +1,4 @@
+import {navigate,pageDiagnostics} from '../../lib/navigation.js';
 import {withAppShare} from '../../lib/share.js';
 import {protectedPage} from '../../lib/auth-page.js';
 import {startSpeedTest,SPEED_FIELD_ID} from '../../lib/speed-test.js';
@@ -33,7 +34,7 @@ Page(withAppShare(protectedPage({
       this.setData({state:'testing',message:'正在测量下载速度…'});
       this.test=startSpeedTest(wx,p=>{
         if(run===this.run&&this.active)this.setData({speed:p.mbps.toFixed(2),progress:Math.round(p.progress)});
-      });
+      },undefined,pageDiagnostics());
       const result=await this.test.promise;
       if(run!==this.run||!this.active)return;
       this.result=result;this.setData({speed:result.mbps.toFixed(2),progress:100});this.saveResult();
@@ -51,12 +52,12 @@ Page(withAppShare(protectedPage({
       },true);
       this.result=null;
       this.setData({state:'done',message:'测速结果已回填'});
-      wx.navigateBack({delta:1,success:()=>wx.showToast({title:'网速已回填',icon:'success'})});
+      navigate('navigateBack',{delta:1,success:()=>wx.showToast({title:'网速已回填',icon:'success'})});
     }catch(e){this.setData({state:'save-error',message:e.message||'保存失败，请重试'});}
   },
   cancel(){
     ++this.run;this.test?.cancel();this.test=null;this.testing=false;this.result=null;
     if(this.active&&['preparing','testing'].includes(this.data.state))this.setData({state:'cancelled',message:'测速已取消，原值保持不变'});
   },
-  back(){this.cancel();wx.navigateBack({delta:1});}
+  back(){this.cancel();navigate('navigateBack',{delta:1});}
 })));

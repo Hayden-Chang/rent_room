@@ -1,3 +1,4 @@
+import {navigate} from '../../lib/navigation.js';
 import {beginHouseAction} from '../../lib/house-intent.js';
 import {showTouchMenu,closeTouchMenu,touchMenuMethods} from '../../lib/touch-menu.js';
 import {houseLongPressHintDismissed,dismissHouseLongPressHint} from '../../lib/house-long-press-hint.js';
@@ -14,8 +15,8 @@ const home=protectedPage({data:{...homeXiaodaData,query:'',pending:false,houses:
   search(e){this.setData({query:e.detail.value});this.refresh();},filter(e){this.setData({pending:e.currentTarget.dataset.value==='pending'});this.refresh();},
   add(){return attempt(()=>beginHouseAction('create'));},
   ...homeXiaodaMethods,
-  open(e){if(!this.data.touchMenu)wx.navigateTo({url:'/pages/detail/index?id='+e.currentTarget.dataset.id});},
-  manage(e){return attempt(async()=>{const id=e.currentTarget.dataset.id;const res=await showTouchMenu(this,e,[{title:'重命名'},{title:'删除',destructive:true},{title:'导出房源 ZIP'}]);if(!res)return;if(res.tapIndex===2){wx.navigateTo({url:'/pages/import/index?mode=export&id='+encodeURIComponent(id)});return;}if(res.tapIndex===0){const name=await prompt('重命名房源');if(name)service().store.edit(id,h=>h.name=name);}else if(await confirm('删除房源','删除后保留全部记录，可在设置的“删除房源”中还原。'))service().store.archive(id,true);this.refresh();});},
+  open(e){if(!this.data.touchMenu)navigate('navigateTo',{url:'/pages/detail/index?id='+e.currentTarget.dataset.id});},
+  manage(e){return attempt(async()=>{const id=e.currentTarget.dataset.id;const res=await showTouchMenu(this,e,[{title:'重命名'},{title:'删除',destructive:true},{title:'导出房源 ZIP'}]);if(!res)return;if(res.tapIndex===2){navigate('navigateTo',{url:'/pages/import/index?mode=export&id='+encodeURIComponent(id)});return;}if(res.tapIndex===0){const name=await prompt('重命名房源');if(name)service().store.edit(id,h=>h.name=name);}else if(await confirm('删除房源','删除后保留全部记录，可在设置的“删除房源”中还原。'))service().store.archive(id,true);this.refresh();});},
   retry(){service().store.save();}
 });
 

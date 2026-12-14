@@ -1,3 +1,4 @@
+import {navigate} from '../../lib/navigation.js';
 import {showTouchMenu,closeTouchMenu,touchMenuMethods} from '../../lib/touch-menu.js';
 import {detailRenderPatch} from '../../lib/detail-render.js';
 import {withAppShare} from '../../lib/share.js';
@@ -26,11 +27,11 @@ Page(withAppShare(protectedPage({data:{touchMenu:null,wheelField:null,id:'',hous
   },
   updateChecklist(patch){
     this.inputFilling();
-    const h=service().store.house(this.data.id);if(!h){wx.navigateBack();return;}
+    const h=service().store.house(this.data.id);if(!h){navigate('navigateBack');return;}
     const view={phase:this.data.phase,query:this.data.query,filters:this.data.filters,...patch};
     this.setData({...patch,fillMinHeight:null,...this.checklistData(h,view)});
   },
-  refresh(patch={},done){const h=service().store.house(this.data.id);if(!h){wx.navigateBack();return;}const view={phase:this.data.phase,query:this.data.query,filters:this.data.filters};
+  refresh(patch={},done){const h=service().store.house(this.data.id);if(!h){navigate('navigateBack');return;}const view={phase:this.data.phase,query:this.data.query,filters:this.data.filters};
     const next={...patch,house:h,...this.checklistData(h,view),visibleMedia:mediaWithIssues(h).filter(m=>this.data.mediaType==='all'||m.type===this.data.mediaType),stats:stats(h),issueRows:issueEntries(h).map(e=>({...fieldView(h,e.field),category:e.topic.category})),manualIssues:(h.issues||[]).map(i=>({...i,media:h.media.filter(m=>m.issueId===i.id),mediaCount:h.media.filter(m=>m.issueId===i.id).length})),saveError:service().store.status().error};
     const update=detailRenderPatch(this.data,next);
     if(Object.keys(update).length||done)this.setData(update,done);
@@ -107,9 +108,9 @@ Page(withAppShare(protectedPage({data:{touchMenu:null,wheelField:null,id:'',hous
   action(e){this.inputFilling(undefined,true);return attempt(async()=>{const {id,action}=e.detail,h=service().store.house(this.data.id),f=checklistTargets(h).find(f=>f.id===id);if(!f)throw Error('检查节点不存在');if(action==='flag'){service().store.answer(h.id,id,'issueFlag',!issueEntries(h).some(e=>e.field.id===id));this.refresh();}
     if(action==='wheel'&&!h.archived){wx.hideKeyboard();this.dismissSwipe();this.setData({wheelField:{...f,value:rules.fieldValue(f,h.answers[id])}});}
     if(action==='note')this.openNote({sheet:'note',noteId:id,noteTitle:f.label,note:h.answers[id]?.note||''});
-    if(action==='media'){await service().chooseMedia(h.id,id);this.refresh();}
+    if(action==='media'){await service().chooseMedia(h.id,id,e.detail.gesture);this.refresh();}
     if(action==='preview')await service().preview(h.media.filter(m=>m.fieldId===id));
-    if(action==='speed-test'&&id===SPEED_FIELD_ID&&!h.archived&&!this.speedOpening){this.speedOpening=true;wx.navigateTo({url:'/pages/speed-test/index?id='+encodeURIComponent(h.id),fail:error=>{this.speedOpening=false;notify(error);}});}
+    if(action==='speed-test'&&id===SPEED_FIELD_ID&&!h.archived&&!this.speedOpening){this.speedOpening=true;navigate('navigateTo',{url:'/pages/speed-test/index?id='+encodeURIComponent(h.id),fail:error=>{this.speedOpening=false;notify(error);}});}
     if(action==='commute'&&commuteMode(id)&&!h.archived&&!this.commuteOpening)await this.openCommute(h.id,id);
   });},
   async openCommute(houseId,fieldId){
@@ -170,7 +171,7 @@ Page(withAppShare(protectedPage({data:{touchMenu:null,wheelField:null,id:'',hous
     service().store.edit(this.data.id,h=>{const media=h.media.find(m=>m.id===this.data.mediaNoteId);if(!media)throw Error('影像已移除');media.caption=caption;});
     this.refresh();if(!service().store.status().error)this.close();
   });},
-  mediaFilter(e){const mediaType=e.currentTarget.dataset.value;if(mediaType===this.data.mediaType)return;const h=service().store.house(this.data.id);if(!h){wx.navigateBack();return;}this.setData({mediaType,visibleMedia:mediaWithIssues(h).filter(m=>mediaType==='all'||m.type===mediaType)});},
+  mediaFilter(e){const mediaType=e.currentTarget.dataset.value;if(mediaType===this.data.mediaType)return;const h=service().store.house(this.data.id);if(!h){navigate('navigateBack');return;}this.setData({mediaType,visibleMedia:mediaWithIssues(h).filter(m=>mediaType==='all'||m.type===mediaType)});},
   capture(){if(this.dismissSwipe())return;attempt(async()=>{await service().chooseMedia(this.data.id);this.refresh();});},
   preview(e){if(this.data.touchMenu)return;attempt(()=>service().preview(this.data.visibleMedia,e.currentTarget.dataset.id));},
   mediaManage(e){return attempt(async()=>{if(this.data.house.archived)return;const id=e.currentTarget.dataset.id,media=this.data.house.media.find(m=>m.id===id);if(media?.issueId){this.openIssue({currentTarget:{dataset:{id:media.issueId}}});return;}const res=await showTouchMenu(this,e,[{title:'关联到检查项'},{title:'取消关联'},{title:'移除影像',destructive:true}]);if(!res)return;if(res.tapIndex===0){this.setData({sheet:'link',linkMediaId:id,linkQuery:'',linkFields:checklistTargets(this.data.house).map(f=>({id:f.id,label:f.label}))});}if(res.tapIndex===1)service().store.edit(this.data.id,h=>h.media.find(m=>m.id===id).fieldId='');if(res.tapIndex===2&&await confirm('移除影像','将从房源中移除。原备份不受影响。'))service().store.edit(this.data.id,h=>h.media=h.media.filter(m=>m.id!==id));this.refresh();});},
@@ -195,7 +196,7 @@ Page(withAppShare(protectedPage({data:{touchMenu:null,wheelField:null,id:'',hous
       this.updateChecklist(view);this.refresh();
     }finally{this.addingCost=false;}});
   },
-  export(){wx.navigateTo({url:'/pages/import/index?mode=export&id='+encodeURIComponent(this.data.id)});},
+  export(){navigate('navigateTo',{url:'/pages/import/index?mode=export&id='+encodeURIComponent(this.data.id)});},
   top(){this.inputFilling();this.dismissSwipe();wx.pageScrollTo({scrollTop:0,duration:200});},
   ...coachMethods,
 })));

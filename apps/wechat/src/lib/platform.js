@@ -1,3 +1,4 @@
+import {diagnostics,apiOperation} from './realtime-diagnostics.js';
 import {createFeedback} from './feedback.js';
 import {createPlaces} from './places.js';
 import {createCommute} from './commute.js';
@@ -12,6 +13,7 @@ import {inheritGuestCredits,rememberGuestAllowance} from './guest-credit-claims.
 import {createAccountProfile} from './account-profile.js';
 
 export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>{},migrationActive=0,firstVisit=false}={}) {
+  const log=diagnostics(wx);
   const fs=wx.getFileSystemManager(),current=root+'/state.json',previous=root+'/previous.json';
   try{fs.mkdirSync(root,true);}catch{}
   try{fs.mkdirSync(root+'/media',true);}catch{}
@@ -25,13 +27,29 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
     preserveCorrupt(){if(exists(current))fs.copyFileSync(current,root+'/preserved-'+Date.now()+'.json');}
   };
   let active=true,epoch=0;
-  const api=(name,args={})=>new Promise((resolve,reject)=>{
-    if(!active){reject(Error('请先登录'));return;}
-    const version=epoch;
-    wx[name]({...args,success:value=>active&&version===epoch?resolve(value):reject(Error('登录状态已变化，请重新操作')),fail:reject});
+  const api=(name,args={},mediaContext)=>new Promise((resolve,reject)=>{
+    const version=epoch,op=apiOperation(name,args),ctx=mediaContext||{start:Date.now()};
+    if(name==='navigateTo'||name==='reLaunch')ctx.target=args.url;
+    let settled=false;
+    const fail=(error,via)=>{
+      if(settled)return;
+      settled=true;ctx.via=via;
+      if(!mediaContext)log.fail(op,error,ctx);
+      reject(error);
+    };
+    const success=value=>{
+      if(settled)return;
+      if(!active||version!==epoch){fail(Error('登录状态已变化，请重新操作'),'session');return;}
+      settled=true;
+      if(name==='request'&&!(value?.statusCode>=200&&value.statusCode<300))log.fail(op,null,{...ctx,statusCode:value?.statusCode});
+      if(name==='requestVirtualPayment')log.info(op,'success',ctx);
+      resolve(value);
+    };
+    if(!active){fail(Error('请先登录'),'session');return;}
+    try{wx[name]({...args,success,fail:error=>fail(error,'callback')});}catch(error){fail(error,'throw');}
   });
   const policyRoot=dataRoot(wx),policyPath=policyRoot+'/capacity-policy.json';let rawStore;
-  const billing=createBilling(api,{url:typeof __WECHAT_API_URL__==='undefined'?'':__WECHAT_API_URL__,session,onExpired,onChange:()=>{if(rawStore&&validAccountId(session?.account))rememberGuestAllowance(wx,billing.snapshot().credits);rawStore?.refreshCapacity();},
+  const billing=createBilling(api,{log,url:typeof __WECHAT_API_URL__==='undefined'?'':__WECHAT_API_URL__,session,onExpired,onChange:()=>{if(rawStore&&validAccountId(session?.account))rememberGuestAllowance(wx,billing.snapshot().credits);rawStore?.refreshCapacity();},
     readPolicy:()=>exists(policyPath)?fs.readFileSync(policyPath,'utf8'):null,
     writePolicy:text=>{try{fs.mkdirSync(policyRoot,true);}catch{}const tmp=policyPath+'.pending';fs.writeFileSync(tmp,text,'utf8');fs.renameSync(tmp,policyPath);},
     read:()=>exists(root+'/purchases.json')?fs.readFileSync(root+'/purchases.json','utf8'):null,
@@ -54,18 +72,18 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
   const remoteCredits=validAccountId(session?.account);let creditReserved=null;
   if(remoteCredits)rememberGuestAllowance(wx,billing.snapshot().credits);
   const ensureActive=()=>{if(!active)throw Error('登录状态已变化，请重新操作');};
-  rawStore=createStore(adapter,{getPacks:()=>billing.snapshot().packs,getFreeLimit:()=>billing.snapshot().freeLimit,firstVisit:firstVisit&&!exists(previous),
+  rawStore=createStore(adapter,{log,getPacks:()=>billing.snapshot().packs,getFreeLimit:()=>billing.snapshot().freeLimit,firstVisit:firstVisit&&!exists(previous),
     spendCreation:remoteCredits?()=>{if(!creditReserved)throw Error('请联网确认房源点数后新建');}:null,
     onHouseCreated:remoteCredits?s=>{s._creditCreation=creditReserved;}:()=>{}});const store={};
   for(const [name,fn] of Object.entries(rawStore))store[name]=(...args)=>{if(!active)throw Error('请先登录');return fn(...args);};
-  const creditClient=remoteCredits?createCreditClient({fs,root,billing,ensureActive,migrationActive,
+  const creditClient=remoteCredits?createCreditClient({fs,root,billing,ensureActive,migrationActive,log,
     createLocal(name,id,requestId){ensureActive();creditReserved=requestId;try{return rawStore.add(name,h=>{h.id=id;});}finally{creditReserved=null;}}}):null;
   if(remoteCredits){
     store.capacity=()=>{ensureActive();const info=rawStore.capacity(),balance=billing.snapshot().credits;return {...info,remaining:balance?.migrated?balance.remaining:0};};
     store.checkCapacity=(additional=1)=>{const info=store.capacity();if(additional>info.remaining){const error=Error('房源点数不足，请先购买房源点数');error.code='HOUSE_CAPACITY';throw error;}return info;};
   }
   const profile={};
-  for(const [name,fn] of Object.entries(createAccountProfile(fs,root)))profile[name]=(...args)=>{if(!active)throw Error('请先登录');return fn(...args);};
+  for(const [name,fn] of Object.entries(createAccountProfile(fs,root,log)))profile[name]=(...args)=>{if(!active)throw Error('请先登录');return fn(...args);};
   function accountJob(job) {
     const version=epoch;
     return {get cancelled(){if(!active||version!==epoch)throw Error('登录状态已变化，请重新操作');return !!job.cancelled;},onProgress:bytes=>job.onProgress?.(bytes)};
@@ -90,27 +108,43 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
     if(/no such file|not exist|ENOENT/i.test(text))return Error('文件已不可用，请重新选择；原房源已保留');
     return error instanceof Error?error:Error(text||'文件操作失败，请重试');
   }
-  async function chooseMedia(houseId,fieldId='') {
-    const saved=await stageIssueMedia(houseId,fieldId);
-    try{store.edit(houseId,h=>h.media.push(...saved));}
-    catch(error){discardIssueMedia(saved);throw error;}
+  async function chooseMedia(houseId,fieldId='',gesture='tap') {
+    const ctx=log.media(fieldId?'swipe':'floating',gesture,fieldId);
+    const saved=await stageIssueMedia(houseId,fieldId,ctx);
+    try{
+      store.edit(houseId,h=>h.media.push(...saved));
+      const {error}=store.status();
+      if(error)log.fail('media.attach',Error(error),ctx);
+      else if(saved.length)log.info('media.attach','success',ctx);
+    }catch(error){log.fail('media.attach',error,ctx);discardIssueMedia(saved);throw error;}
   }
-  async function stageIssueMedia(houseId,fieldId='') {
-    if(!store.house(houseId))throw Error('房源不存在');
-    if(store.house(houseId)?.archived)throw Error('归档房源只读');
-    const res=await api('chooseMedia',{count:9,mediaType:['image','video'],sourceType:['album','camera'],maxDuration:60,sizeType:['compressed']});
+  async function stageIssueMedia(houseId,fieldId='',ctx=log.media('issue','tap',fieldId)) {
+    try{
+      const house=store.house(houseId);
+      if(!house||house.archived)throw Error(house?'归档房源只读':'房源不存在');
+    }catch(error){log.fail('media.precheck',error,ctx);throw error;}
+    // Keep the native call in the original gesture, before any diagnostic API.
+    const pending=api('chooseMedia',{count:9,mediaType:['image','video'],sourceType:['album','camera'],maxDuration:60,sizeType:['compressed']},ctx);
+    log.info('media.pick','start',ctx);
+    let res;
+    try{res=await pending;log.info('media.pick',res?.tempFiles?.length?'success':'empty',ctx);}
+    catch(error){log.fail('media.pick',error,ctx);throw error;}
     const saved=[];
     try{
       for(const item of res.tempFiles){if(item.size>MAX_BYTES)throw Error('单个影像不能超过 50 MB');const id=uid(),type=item.fileType==='video'?'video':'image',path=root+'/media/'+id+(type==='video'?'.mp4':'.jpg');fs.copyFileSync(item.tempFilePath,path);saved.push({id,type,path,fieldId,size:item.size||0,duration:item.duration||0,createdAt:new Date().toISOString()});}
+      if(saved.length&&ctx.entry==='issue')log.info('media.stage','success',ctx);
       return saved;
-    }catch(e){for(const m of saved)if(!store.house(houseId)?.media.some(x=>x.id===m.id))try{fs.unlinkSync(m.path);}catch{}throw e;}
+    }catch(e){log.fail('media.copy',e,ctx);for(const m of saved)if(!store.house(houseId)?.media.some(x=>x.id===m.id))try{fs.unlinkSync(m.path);}catch{}throw e;}
   }
   function discardIssueMedia(media) {
     for(const item of media)if(item.path.startsWith(root+'/media/')&&!store.get().houses.some(h=>h.media.some(m=>m.path===item.path)))try{fs.unlinkSync(item.path);}catch{}
   }
   function saveIssue(houseId,id,draft,isNew) {
-    for(const item of draft.media)if(!exists(item.path))throw Error('影像文件已不可用，请移除后重新选择');
-    store.edit(houseId,h=>writeIssue(h,id,draft,isNew),true);
+    try{
+      for(const item of draft.media)if(!exists(item.path))throw Error('影像文件已不可用，请移除后重新选择');
+      store.edit(houseId,h=>writeIssue(h,id,draft,isNew),true);
+      if(draft.media.length)log.info('issue.save','success');
+    }catch(error){log.fail('issue.save',error);throw error;}
   }
   async function exportFile(ids,job={}) {
     job=accountJob(job);
@@ -121,8 +155,8 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
     try {
       checkTransfer(job);fs.writeFileSync(path,new ArrayBuffer(0));
       await writeBackup(snapshot,chunks,chunk=>append(path,chunk),job);checkTransfer(job);
-      exports.add(path);return {filePath:path,fileName:name};
-    }catch(error){unlink(path);throw transferError(error);}
+      exports.add(path);log.info('zip.export','success');return {filePath:path,fileName:name};
+    }catch(error){log.fail('zip.export',error);unlink(path);throw transferError(error);}
   }
   function discardExport(file) {
     const path=file?.filePath;if(!exports.has(path))return;
@@ -132,15 +166,18 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
   function shareExport(file) {
     const path=file?.filePath;
     if(!exports.has(path)||!exists(path)){
-      discardExport(file);const error=Error('ZIP 已不可用，请重新导出');error.fileUnavailable=true;return Promise.reject(error);
+      discardExport(file);const error=Error('ZIP 已不可用，请重新导出');error.fileUnavailable=true;log.fail('zip.share',error);return Promise.reject(error);
     }
     if(sharing.has(path))return Promise.reject(Error('正在发送 ZIP'));
-    if(typeof wx.shareFileMessage!=='function')return Promise.reject(Error('当前微信不支持文件发送，请更新微信后重试'));
+    if(typeof wx.shareFileMessage!=='function'){
+      const error=Error('当前微信不支持文件发送，请更新微信后重试');
+      log.fail('zip.share',error);return Promise.reject(error);
+    }
     sharing.add(path);
     // No await here: retries from a tap retain that tap's invocation context.
     // The prepared file belongs to the selection until the page discards it.
     return api('shareFileMessage',{filePath:path,fileName:file.fileName}).then(()=>{
-      return {shared:true};
+      log.info('zip.share','success');return {shared:true};
     },error=>{
       if(/cancel/i.test(error?.errMsg||error?.message||''))return {shared:false};
       const reason=error?.errMsg||error?.message||'';
@@ -152,7 +189,10 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
     const res=await api('chooseMessageFile',{count:1,type:'file',extension:['zip']}),file=res.tempFiles[0];
     if(!file||!/\.zip$/i.test(file.name))throw Error('请选择本应用导出的 ZIP 文件');
     const read=()=>chunks(file.path);
-    try{return {...await readBackup(read,job),read,fileName:file.name};}catch(error){throw transferError(error);}
+    try{
+      const backup=await readBackup(read,job);
+      log.info('zip.scan','success');return {...backup,read,fileName:file.name};
+    }catch(error){log.fail('zip.scan',error);throw transferError(error);}
   }
   async function commitImport(pending,selections,job={}) {
     job=accountJob(job);
@@ -179,14 +219,18 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
       const checked=await readBackup(pending.read,job,sinks);
       if(JSON.stringify(checked.houses)!==JSON.stringify(pending.houses))throw Error('ZIP 已变化，请重新选择');
       checkTransfer(job);store.import(houses,replaceIds);
-    }catch(error){for(const path of created)unlink(path);throw transferError(error);}
+    }catch(error){log.fail('zip.import',error);for(const path of created)unlink(path);throw transferError(error);}
     // The previous-save recovery snapshot still owns its old media files.
     let previousHouses=[];try{previousHouses=JSON.parse(fs.readFileSync(previous,'utf8')).houses;}catch{}
     const retained=new Set([...store.get().houses,...previousHouses].flatMap(h=>(h.media||[]).map(m=>m.path)));
     for(const m of oldMedia)if(m.path.startsWith(root+'/media/')&&!retained.has(m.path))unlink(m.path);
+    log.info('zip.import','success');
     return {added:houses.length-replaceIds.length,replaced:replaceIds.length};
   }
   function removeHouse(id) {
+    try{return deleteArchived(id);}catch(error){log.fail('house.delete',error);throw error;}
+  }
+  function deleteArchived(id) {
     const h=store.house(id);if(!h?.archived)throw Error('请先归档房源');
     const media=clone(h.media||[]);store.remove(id);
     if(store.status().error)throw Error('删除尚未保存，影像文件已保留，请重试保存');
@@ -194,7 +238,7 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
     if(exists(previous)){const snapshot=JSON.parse(fs.readFileSync(previous,'utf8'));snapshot.houses=snapshot.houses.filter(h=>h.id!==id);fs.writeFileSync(previous,JSON.stringify(snapshot),'utf8');}
     for(const m of media)if(m.path.startsWith(root+'/media/')&&exists(m.path))fs.unlinkSync(m.path);
   }
-  return {store,profile,billing,api,prepareCredits:async()=>{await creditClient?.initialize();if(remoteCredits)await inheritGuestCredits(wx,root,session.account,billing);},createHouse:name=>creditClient?creditClient.create(name):store.add(name),feedback:createFeedback(api,typeof __WECHAT_API_URL__==='undefined'?'':__WECHAT_API_URL__),setActive(value){if(active!==value)epoch++;active=value;if(!active)for(const path of exports)discardExport({filePath:path});},places:createPlaces(api,typeof __TIANDITU_KEY__==='undefined'?'':__TIANDITU_KEY__),commute:createCommute(api,typeof __TIANDITU_KEY__==='undefined'?'':__TIANDITU_KEY__),chooseMedia,stageIssueMedia,discardIssueMedia,saveIssue,exportFile,shareExport,discardExport,selectImport,commitImport,removeHouse,root,
+  return {store,profile,billing,api,log,prepareCredits:async()=>{await creditClient?.initialize();if(remoteCredits)await inheritGuestCredits(wx,root,session.account,billing);},createHouse:name=>creditClient?creditClient.create(name):store.add(name),feedback:createFeedback(api,typeof __WECHAT_API_URL__==='undefined'?'':__WECHAT_API_URL__,log),setActive(value){if(active!==value)epoch++;active=value;if(!active)for(const path of exports)discardExport({filePath:path});},places:createPlaces(api,typeof __TIANDITU_KEY__==='undefined'?'':__TIANDITU_KEY__,log),commute:createCommute(api,typeof __TIANDITU_KEY__==='undefined'?'':__TIANDITU_KEY__,log),chooseMedia,stageIssueMedia,discardIssueMedia,saveIssue,exportFile,shareExport,discardExport,selectImport,commitImport,removeHouse,root,
     preview(media,current){return api('previewMedia',{sources:media.map(m=>({url:m.path,type:m.type})),current:Math.max(0,media.findIndex(m=>m.id===current))});}
   };
 }

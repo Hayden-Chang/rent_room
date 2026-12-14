@@ -42,14 +42,17 @@ function geographicPoi(item) {
   address=prefix+address;
   return {...item,id:item.hotPointID||item.id,address,location:location?toMap(location):null};
 }
-export function createPlaces(api,key='') {
+export function createPlaces(api,key='',log) {
   async function request(path,data) {
-    if(!key)throw Error('地点查询暂不可用，请手动填写地址');
+    const op=path==='geocoder'?'map.geocoder':'map.search';
+    if(!key){log?.fail('map.config');throw Error('地点查询暂不可用，请手动填写地址');}
     const response=await api('request',{url:'https://api.tianditu.gov.cn/'+path,method:'GET',timeout:8000,data:{...data,tk:key}});
     const body=response.data;
-    if(response.statusCode!==200||!body||typeof body!=='object')throw Error('地点查询失败，请重试或手动填写地址');
-    const code=String(body.status?.infocode??body.status);
-    if(!['0','1000','3001'].includes(code))throw Error('地点查询失败，请重试或手动填写地址');
+    const code=String(body?.status?.infocode??body?.status);
+    if(response.statusCode!==200||!body||typeof body!=='object'||!['0','1000','3001'].includes(code)){
+      if(response.statusCode>=200&&response.statusCode<300)log?.fail(op,null,{providerCode:Number(code)});
+      throw Error('地点查询失败，请重试或手动填写地址');
+    }
     return body;
   }
   async function search(keyword,center,radius=10000) {

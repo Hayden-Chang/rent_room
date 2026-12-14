@@ -1,3 +1,4 @@
+import {navigate} from '../../lib/navigation.js';
 import {paymentCancelled} from '../../lib/payment-diagnostics.js';
 import {withAppShare} from '../../lib/share.js';
 import {protectedPage} from '../../lib/auth-page.js';
@@ -28,5 +29,5 @@ Page(withAppShare(protectedPage({
    continueHouseAction({replace:true});
   }catch(error){this.setData({error:error.message});}finally{this.resuming=false;}},
  async restore(){if(this.data.busy)return;if(!getApp().auth.isAuthenticated())return this.loginForCapacity();this.setData({busy:true,error:''});try{if(!this.data.configured)throw Error('房源点数暂未开放购买，请稍后再试');await this.refreshEntitlements();}catch(error){this.setData({error:error.message});}finally{this.setData({busy:false});}},
- cancel(){if(this.data.busy)return;const restore=this.data.intent?.kind==='restore';if(this.data.intent)service().store.change(s=>delete s.xiaoda.intent,true);wx[restore?'redirectTo':'switchTab']({url:restore?'/pages/archive/index':'/pages/home/index'});}
+ cancel(){if(this.data.busy)return;const restore=this.data.intent?.kind==='restore';if(this.data.intent)service().store.change(s=>delete s.xiaoda.intent,true);navigate(restore?'redirectTo':'switchTab',{url:restore?'/pages/archive/index':'/pages/home/index'});}
 })));
