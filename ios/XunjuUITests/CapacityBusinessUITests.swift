@@ -94,7 +94,10 @@ import XCTest
             app.buttons["membership." + plan].tap()
             XCTAssertEqual(buy.label, label)
             XCTAssertTrue(buy.isEnabled)
-            capture("membership-" + plan, app)
+            let fullScreen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+            fullScreen.name = "membership-" + plan
+            fullScreen.lifetime = .keepAlways
+            add(fullScreen)
         }
     }
     func testMembershipEntryAndRestoredLegacyAndExpiredStates() {
