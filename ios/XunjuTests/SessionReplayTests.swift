@@ -38,17 +38,15 @@ final class SessionReplayTests: XCTestCase {
         XCTAssertFalse(config.surveys || config.errorTrackingConfig.autoCapture)
     }
 
-    func testConsentAndVisibleIndicatorAreBothNecessaryAndMissingConfigFailsClosed() {
+    func testOnlyForegroundConsentAttemptsSetupAndMissingConfigKeepsSwitchOff() {
         var attempts = 0
         let session = ReplaySession { attempts += 1; return nil }
-        session.indicatorAppeared()
-        session.consent()
-        XCTAssertEqual(attempts, 0)
+        XCTAssertFalse(session.enabled)
         session.stop()
-        session.indicatorAppeared()
+        session.consent(isForeground: false)
+        XCTAssertFalse(session.enabled)
         XCTAssertEqual(attempts, 0)
-        session.consent()
-        session.indicatorAppeared()
+        session.consent(isForeground: true)
         XCTAssertEqual(attempts, 1)
         XCTAssertFalse(session.enabled)
         XCTAssertFalse(session.recording)

@@ -42,26 +42,18 @@ struct ReplayProject: Decodable {
 @MainActor @Observable
 final class ReplaySession {
     private let makeConfiguration: () -> PostHogConfig?
-    @ObservationIgnored private var sdk: PostHogSDK?
-    private(set) var enabled = false
+    private var sdk: PostHogSDK?
 
     init(makeConfiguration: @escaping () -> PostHogConfig? = { NativeConfiguration.current.replay?.configuration() }) {
         self.makeConfiguration = makeConfiguration
     }
 
+    // The switch reflects consent. Remote sampling can still exclude this session.
+    var enabled: Bool { sdk != nil }
     var recording: Bool { sdk?.isSessionReplayActive() == true }
 
-    func consent() {
-        enabled = true
-    }
-
-    /// Do not begin collection until the user has consented and the indicator is visible.
-    func indicatorAppeared() {
-        guard enabled, sdk == nil else { return }
-        guard let config = makeConfiguration() else {
-            enabled = false
-            return
-        }
+    func consent(isForeground: Bool) {
+        guard isForeground, sdk == nil, let config = makeConfiguration() else { return }
         let instance = PostHogSDK.with(config)
         sdk = instance
         instance.capture("session_replay_enabled")
@@ -71,6 +63,5 @@ final class ReplaySession {
         sdk?.stopSessionRecording()
         sdk?.close()
         sdk = nil
-        enabled = false
     }
 }

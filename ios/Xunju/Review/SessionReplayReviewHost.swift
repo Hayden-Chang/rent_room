@@ -86,7 +86,7 @@ struct SessionReplayReviewHost: View {
         }
         .background(XJTheme.background)
         .miniNavigation(AppCopy.text("我的", language: english ? .english : .chinese), showsBack: false)
-        .modifier(ReplayPresentation(session: session))
+        .modifier(ReplayLifecycle(session: session))
         .environment(\.regionalLanguage, english ? .english : .chinese)
         .overlay {
             if probe.preview, let image = probe.image {

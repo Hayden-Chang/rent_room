@@ -21,6 +21,12 @@ final class SessionReplayUITests: XCTestCase {
         add(attachment)
     }
 
+    private func assertNoRecordingBadge(_ app: XCUIApplication) {
+        XCTAssertFalse(app.staticTexts["replay.indicator"].exists)
+        XCTAssertFalse(app.staticTexts["录制中"].exists)
+        XCTAssertFalse(app.staticTexts["REC"].exists)
+    }
+
     private func tapSwitch(_ app: XCUIApplication) {
         let toggle = app.switches["settings.replay"]
         XCTAssertTrue(toggle.isHittable)
@@ -39,8 +45,8 @@ final class SessionReplayUITests: XCTestCase {
         let alert = app.alerts.firstMatch
         alert.buttons[button].tap()
         XCTAssertTrue(alert.waitForNonExistence(timeout: 3))
-        XCTAssertTrue(app.staticTexts["replay.indicator"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.switches["settings.replay"].value as? String, "1")
+        assertNoRecordingBadge(app)
     }
 
     func testDeclineThenConsentAndStopWithSameSwitch() {
@@ -60,7 +66,7 @@ final class SessionReplayUITests: XCTestCase {
         XCTAssertEqual(toggle.frame.minY, originalY, accuracy: 1)
         capture("replay-03-enabled", app)
         tapSwitch(app)
-        XCTAssertTrue(app.staticTexts["replay.indicator"].waitForNonExistence(timeout: 3))
+        assertNoRecordingBadge(app)
         XCTAssertEqual(toggle.value as? String, "0")
         XCTAssertFalse(app.alerts.firstMatch.exists)
         capture("replay-04-stopped", app)
@@ -89,6 +95,7 @@ final class SessionReplayUITests: XCTestCase {
         accept(app)
         let sample = app.buttons["replay.review.tap"]
         XCTAssertTrue(sample.waitForExistence(timeout: 10), "No encoded replay screenshot received")
+        assertNoRecordingBadge(app)
         capture("replay-07-synthetic", app)
         sample.tap()
         let preview = app.buttons["replay.review.preview"]
