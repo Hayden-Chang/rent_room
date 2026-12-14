@@ -46,28 +46,23 @@ struct MembershipSurface: View {
             balance
             if !status.unlimited {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(copy("开通会员，不限新增房源数量", "Add unlimited properties"))
+                    Text(copy("开通会员，无限房源数量", "Unlimited properties with membership"))
                         .font(.headline).padding(.bottom, 2)
                     ForEach(MembershipPlan.allCases, id: \.self) { plan in
                         option(plan)
                     }
                 }
-                VStack(spacing: 10) {
-                    Button {
-                        guard !locked, prices[selected] != nil else { return }
-                        purchase(selected)
-                    } label: {
-                        Text(purchaseTitle).font(.headline).multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, minHeight: 52)
-                            .foregroundStyle(.white).background(XJTheme.primary, in: .rect(cornerRadius: 15))
-                    }
-                    .buttonStyle(.plain).disabled(locked || prices[selected] == nil)
-                    .opacity(locked || prices[selected] == nil ? 0.5 : 1)
-                    .accessibilityIdentifier("membership.purchase")
-                    Text(disclosure).font(.footnote).foregroundStyle(XJTheme.muted)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("membership.terms")
+                Button {
+                    guard !locked, prices[selected] != nil else { return }
+                    purchase(selected)
+                } label: {
+                    Text(purchaseTitle).font(.headline).multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, minHeight: 52)
+                        .foregroundStyle(.white).background(XJTheme.primary, in: .rect(cornerRadius: 15))
                 }
+                .buttonStyle(.plain).disabled(locked || prices[selected] == nil)
+                .opacity(locked || prices[selected] == nil ? 0.5 : 1)
+                .accessibilityIdentifier("membership.purchase")
             } else if case .active = status {
                 Button(copy("管理订阅", "Manage subscription"), action: manage)
                     .buttonStyle(XJButtonStyle()).disabled(activity.busy)
@@ -184,11 +179,4 @@ struct MembershipSurface: View {
         }
     }
 
-    private var disclosure: String {
-        if selected == .lifetime {
-            return copy("一次付费，永久享有无限房源点数，不自动续费。", "One payment for unlimited credits. No renewal.")
-        }
-        return copy("订阅自动续费，可在 App Store 管理或取消。会员到期后点数为 0，未使用的免费点数不再保留，已有房源不受影响。",
-                    "Renews automatically. Manage or cancel in the App Store. When membership expires, credits drop to 0, including unused free credits. Saved properties are unaffected.")
-    }
 }
