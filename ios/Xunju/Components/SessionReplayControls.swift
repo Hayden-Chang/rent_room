@@ -8,7 +8,7 @@ struct SessionReplaySettingsRow: View {
 
     var body: some View {
         let english = language == .english
-        Toggle(english ? "Share session replay" : "分享操作回放", isOn: Binding(
+        Toggle(english ? "Share usage data" : "分享使用数据", isOn: Binding(
             get: { session.enabled },
             set: { value in
                 if value { requestingConsent = true } else { session.stop() }
@@ -18,13 +18,13 @@ struct SessionReplaySettingsRow: View {
         .toggleStyle(MPSwitchStyle())
         .frame(minHeight: 50)
         .accessibilityIdentifier("settings.replay")
-        .alert(english ? "Allow sharing this session?" : "允许分享本次操作回放吗？", isPresented: $requestingConsent) {
+        .alert(english ? "Allow sharing usage data?" : "允许分享使用数据吗？", isPresented: $requestingConsent) {
             Button(english ? "Don’t Allow" : "不允许", role: .cancel) {}
             Button(english ? "Allow" : "允许") { session.consent(isForeground: phase == .active) }
         } message: {
             Text(english
-                 ? "If you allow, PostHog will receive screenshots with text and images masked, taps and an anonymous ID to help improve the app. Sharing stops when you leave the app."
-                 : "点「允许」后，应用会向 PostHog 发送遮挡文字和图片后的截图、触摸位置及匿名标识，用于改进体验。切到后台即停止。")
+                 ? "We send screenshots with text and images masked, touch locations and an anonymous ID to PostHog to replay this session and improve the app. Sharing stops when you leave the app."
+                 : "应用会向 PostHog 发送遮挡文字和图片后的截图、触摸位置及匿名标识，用于回放本次操作、改进体验。切到后台即停止。")
         }
     }
 }

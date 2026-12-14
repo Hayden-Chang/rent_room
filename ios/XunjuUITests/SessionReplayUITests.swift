@@ -35,9 +35,9 @@ final class SessionReplayUITests: XCTestCase {
             .withOffset(CGVector(dx: -25.5, dy: 0)).tap()
     }
 
-    private func showConsent(_ app: XCUIApplication) {
+    private func showConsent(_ app: XCUIApplication, title: String = "允许分享使用数据吗？") {
         tapSwitch(app)
-        XCTAssertTrue(app.alerts.firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.alerts[title].waitForExistence(timeout: 3))
         XCTAssertFalse(app.staticTexts["replay.indicator"].exists)
     }
 
@@ -53,7 +53,7 @@ final class SessionReplayUITests: XCTestCase {
         let app = launch()
         let toggle = app.switches["settings.replay"]
         let originalY = toggle.frame.minY
-        XCTAssertEqual(toggle.label, "分享操作回放")
+        XCTAssertEqual(toggle.label, "分享使用数据")
         capture("replay-01-off", app)
         showConsent(app)
         capture("replay-02-consent", app)
@@ -75,8 +75,8 @@ final class SessionReplayUITests: XCTestCase {
     func testEnglishStopsOnBackgroundWithoutResuming() {
         let app = launch("--replay-english")
         let toggle = app.switches["settings.replay"]
-        XCTAssertEqual(toggle.label, "Share session replay")
-        showConsent(app)
+        XCTAssertEqual(toggle.label, "Share usage data")
+        showConsent(app, title: "Allow sharing usage data?")
         XCTAssertTrue(app.alerts.firstMatch.buttons["Allow"].exists)
         capture("replay-05-english", app)
         accept(app, button: "Allow")
