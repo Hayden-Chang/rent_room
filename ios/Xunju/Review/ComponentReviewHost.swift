@@ -12,6 +12,7 @@ enum ReviewSurface: String {
     case inspectionSetup = "inspection-setup", inspectionTeaching = "inspection-teaching"
     case appUpdate = "app-update"
     case propertyCredits = "property-credits"
+    case membership
     case brandLaunch = "brand-launch"
     case regionalSettings = "regional-settings"
     case appStoreReview = "app-store-review"
@@ -42,6 +43,8 @@ struct ComponentReviewHost: View {
     var body: some View {
         if surface == .outsideInput {
             OutsideInputReviewHost()
+        } else if surface == .membership {
+            MembershipReviewHost()
         } else if surface == .propertyCredits {
             PropertyCreditsReviewHost()
         } else if surface == .touchMenu {
