@@ -126,6 +126,17 @@ struct MPFieldRow: View {
     private var height: CGFloat { item.kind == .category ? 56 : item.heading ? 48 : 44 }
     private var offset: CGFloat { readonly ? 0 : coordinator.offset(item.id) }
     private var problemInk: Color { state.flagged ? XJTheme.danger : XJTheme.ink }
+    var headingInset: CGFloat = 0
+    @State private var progressFrame = CGRect.zero
+    @State private var countFrame = CGRect.zero
+    private var categoryPadding: CGFloat { item.kind == .category ? (item.inline ? 2 : 4) : 0 }
+
+    private func toggleHeading() {
+        guard !coordinator.consumeTap(), item.heading, item.collapsible else { return }
+        state.expanded.toggle()
+        feedback(.disclosure)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if item.kind == .group { XJTheme.line.frame(height: 1).padding(.bottom, 4) }
@@ -135,7 +146,7 @@ struct MPFieldRow: View {
                         tray(state.flagged ? "取消问题" : "标记问题", icon: state.flagged ? "swipe-issue-active" : "swipe-issue", color: state.flagged ? XJTheme.danger : XJTheme.dangerBackground) { state.flagged.toggle() }
                         tray("备注", icon: "swipe-note", color: XJTheme.soft, action: note)
                         tray("拍摄", icon: "swipe-camera", color: XJTheme.primary, action: capture)
-                    }.offset(x: 132 + offset).opacity(offset < 0 ? 1 : 0)
+                    }.padding(.trailing, headingInset).offset(x: 132 + offset).opacity(offset < 0 ? 1 : 0)
                         .allowsHitTesting(coordinator.active == item.id && coordinator.dragging == nil)
                         .accessibilityHidden(coordinator.active != item.id || coordinator.dragging != nil).zIndex(1)
                 }
@@ -148,16 +159,20 @@ struct MPFieldRow: View {
                             .accessibilityValue(AppCopy.text(item.heading && item.collapsible ? (state.expanded ? "已展开" : "已折叠") : ""))
                         if item.heading && item.collapsible { AppText(state.expanded ? "⌃" : "⌄").font(.system(size: 11)).foregroundStyle(XJTheme.muted).accessibilityHidden(true) }
                     }.frame(maxWidth: item.kind == .text ? 104 : .infinity, minHeight: height, alignment: .leading)
-                        .contentShape(Rectangle()).onTapGesture {
-                            if !coordinator.consumeTap(), item.heading && item.collapsible {
-                                state.expanded.toggle()
-                                feedback(.disclosure)
-                            }
-                        }
+                        .contentShape(Rectangle())
+                        .gesture(TapGesture().onEnded { toggleHeading() }, isEnabled: item.kind != .category)
                     if item.inline || item.heading {
                         ZStack { answer.offset(x: offset) }.clipped().allowsHitTesting(offset == 0)
                     }
                 }.frame(minHeight: height)
+                    .padding(.horizontal, headingInset)
+                    .padding(.vertical, categoryPadding)
+                    .contentShape(Rectangle())
+                    .coordinateSpace(name: item.id)
+                    .gesture(SpatialTapGesture().onEnded { tap in
+                        guard !progressFrame.contains(tap.location), !countFrame.contains(tap.location) else { return }
+                        toggleHeading()
+                    }, isEnabled: item.kind == .category && item.collapsible)
             }.clipped().contentShape(Rectangle())
             if !item.inline && !item.heading { answer.padding(.top, 6).allowsHitTesting(offset == 0) }
             if !item.description.isEmpty {
@@ -175,10 +190,10 @@ struct MPFieldRow: View {
                 Button { if !coordinator.consumeTap() { note() } } label: {
                     Text(verbatim: state.note).font(.system(size: 12)).foregroundStyle(XJTheme.noteInk).multilineTextAlignment(.leading)
                         .lineLimit(item.heading ? nil : 2).frame(maxWidth: .infinity, alignment: .leading)
-                }.buttonStyle(.plain).padding(.top, 8)
+                }.buttonStyle(.plain).padding(.top, 8).padding(.horizontal, headingInset)
             }
             if !item.photoRef.isEmpty { AppText("原照片编号：" + item.photoRef).font(.system(size: 11)).foregroundStyle(XJTheme.muted).padding(.top, 4) }
-        }.padding(.vertical, item.inline ? 2 : item.heading ? 4 : 12).padding(.top, item.kind == .group ? 8 : 0)
+        }.padding(.vertical, item.kind == .category ? 0 : item.inline ? 2 : item.heading ? 4 : 12).padding(.top, item.kind == .group ? 8 : 0)
             .background(state.flagged ? XJTheme.dangerBackground : .clear)
             .clipShape(RoundedRectangle(cornerRadius: state.flagged ? 8 : 0))
             .overlay(alignment: .bottom) { if !item.heading && !item.hideDivider { XJTheme.line.frame(height: 1) } }
@@ -247,7 +262,9 @@ struct MPFieldRow: View {
                                 Capsule().fill(progress == 1 ? Color(red: 22/255, green: 163/255, blue: 74/255) : XJTheme.primary)
                                     .frame(width: geometry.size.width * max(0, min(1, progress)))
                             }.frame(width: 48, height: 4)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(item.id)) } action: { progressFrame = $0 }
                             AppText(item.stats).monospacedDigit().foregroundStyle(XJTheme.muted).frame(minWidth: 40, alignment: .trailing)
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(item.id)) } action: { countFrame = $0 }
                         }.font(.system(size: 12)).accessibilityElement(children: .combine)
                     } else { AppText(item.stats).font(.system(size: 12)).foregroundStyle(XJTheme.muted).fixedSize() }
                 }

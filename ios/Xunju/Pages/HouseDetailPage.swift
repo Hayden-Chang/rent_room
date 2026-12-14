@@ -100,7 +100,8 @@ struct ChecklistPage: View {
                         XiaodaGuidanceCard(prompt: prompt, action: guideAction).id("xiaoda.guide")
                     }
                     VStack(spacing: 0) {
-                        heading(section["header"], foldKey: section["title"].string)
+                        heading(section["header"], foldKey: section["title"].string, horizontalInset: 16)
+                            .padding(.horizontal, -16)
                         FieldRelatedMedia(workspace: workspace, houseID: id, fieldID: section["header"].id)
                         if section["expanded"].bool {
                             let rows = section["rows"].array
@@ -187,7 +188,7 @@ struct ChecklistPage: View {
             }
     }
 
-    private func heading(_ field: JSONValue, foldKey: String, groupRow: JSONValue? = nil) -> some View {
+    private func heading(_ field: JSONValue, foldKey: String, groupRow: JSONValue? = nil, horizontalInset: CGFloat = 0) -> some View {
         MPFieldRow(item: ChecklistPresentation.item(field), state: Binding(get: { ChecklistPresentation.state(field) }, set: { new in
             let old = ChecklistPresentation.state(field)
             if new.flagged != old.flagged { flagBinding(field).wrappedValue = new.flagged }
@@ -196,7 +197,7 @@ struct ChecklistPage: View {
                 group(groupRow, operation: "result", value: new.selected.first ?? old.selected.first ?? "")
             } else if new.expanded != old.expanded { setFold(foldKey, new.expanded) }
         }), readonly: readonly, coordinator: coordinator,
-            note: { openNote(field) }, capture: { interaction(field.id, nil); mediaTarget = field.id }, interaction: interaction)
+            note: { openNote(field) }, capture: { interaction(field.id, nil); mediaTarget = field.id }, interaction: interaction, headingInset: horizontalInset)
     }
     @ViewBuilder private func checklistRow(_ row: JSONValue, hideDivider: Bool) -> some View {
         if row["kind"].string == "add-cost" {
