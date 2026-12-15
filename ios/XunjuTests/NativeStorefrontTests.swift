@@ -1,4 +1,5 @@
 import XCTest
+import StoreKit
 import StoreKitTest
 @testable import Xunju
 
@@ -18,6 +19,18 @@ import StoreKitTest
         for key in ["NSCameraUsageDescription", "NSMicrophoneUsageDescription", "NSLocationWhenInUseUsageDescription"] {
             XCTAssertFalse((Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "").isEmpty)
         }
+    }
+    func testWeeklySubscriptionAcceptsOneWeekOrSevenDaysOnly() {
+        XCTAssertTrue(NativeStorefront.matchesSubscriptionPeriod(.week, value: 1, unit: .week))
+        XCTAssertTrue(NativeStorefront.matchesSubscriptionPeriod(.week, value: 7, unit: .day))
+        XCTAssertFalse(NativeStorefront.matchesSubscriptionPeriod(.week, value: 1, unit: .day))
+        XCTAssertFalse(NativeStorefront.matchesSubscriptionPeriod(.week, value: 6, unit: .day))
+        XCTAssertFalse(NativeStorefront.matchesSubscriptionPeriod(.week, value: 8, unit: .day))
+        XCTAssertFalse(NativeStorefront.matchesSubscriptionPeriod(.week, value: 2, unit: .week))
+        XCTAssertFalse(NativeStorefront.matchesSubscriptionPeriod(.week, value: 1, unit: .year))
+        XCTAssertTrue(NativeStorefront.matchesSubscriptionPeriod(.year, value: 1, unit: .year))
+        XCTAssertFalse(NativeStorefront.matchesSubscriptionPeriod(.year, value: 7, unit: .day))
+        XCTAssertFalse(NativeStorefront.matchesSubscriptionPeriod(.lifetime, value: 7, unit: .day))
     }
     func testLocalStoreKitMembershipProductsAndTransactions() async throws {
         let file = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Capacity", withExtension: "storekit"))

@@ -57,7 +57,14 @@ enum CapacityPurchaseResult: Sendable { case cancelled, pending, verified(Capaci
         guard let plan = MembershipPlan(productID: product.id) else { return false }
         if plan == .lifetime { return product.type == .nonConsumable }
         guard product.type == .autoRenewable, let period = product.subscription?.subscriptionPeriod else { return false }
-        return period.value == 1 && period.unit == (plan == .week ? .week : .year)
+        return Self.matchesSubscriptionPeriod(plan, value: period.value, unit: period.unit)
+    }
+    static func matchesSubscriptionPeriod(_ plan: MembershipPlan, value: Int, unit: Product.SubscriptionPeriod.Unit) -> Bool {
+        // StoreKit can describe the same weekly subscription as P1W or P7D.
+        switch (plan, value, unit) {
+        case (.week, 1, .week), (.week, 7, .day), (.year, 1, .year): true
+        default: false
+        }
     }
     func purchase(_ product: CapacityProduct, accountToken: UUID) async throws -> CapacityPurchaseResult {
         guard let native = products[product.id], native.displayPrice == product.displayPrice else {

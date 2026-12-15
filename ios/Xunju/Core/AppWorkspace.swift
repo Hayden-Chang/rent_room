@@ -201,6 +201,15 @@ final class AppWorkspace {
         try store.call("setFreeLimit", ["value": .number(Double(policy.freeLimit))])
         capacityPolicy = policy
     }
+    func repeatsCurrentSubscription(_ transaction: CapacityTransaction) -> Bool {
+        guard case let .active(plan, end) = membershipStatus,
+              transaction.productID == plan.productID, transaction.expirationDate == end,
+              transaction.revocationDate == nil, transaction.isUpgraded != true,
+              var recorded = purchaseLedger?.entries[transaction.id]?.transaction else { return false }
+        // Apple can re-sign the same transaction. All other fields must still match.
+        recorded.signedDate = transaction.signedDate
+        return recorded == transaction
+    }
     func isActivePurchase(_ id: String) -> Bool {
         guard let entry = purchaseLedger?.entries[id] else { return false }
         return entry.transaction.revocationDate == nil && entry.transaction.isUpgraded != true

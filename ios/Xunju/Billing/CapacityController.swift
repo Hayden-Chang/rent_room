@@ -110,7 +110,15 @@ import Observation
                 }
             case .verified(let transaction):
                 guard current(identity) else { return }
-                guard transaction.productID == product.id else { throw CoreFailure(message: "会员购买记录无效，请恢复购买") }
+                if transaction.productID != product.id {
+                    // A change of subscription duration can take effect at the next renewal.
+                    // Keep the verified current term. Only the new transaction can grant the next one.
+                    guard plan != .lifetime, matches(transaction, identity),
+                          workspace?.repeatsCurrentSubscription(transaction) == true else {
+                        throw CoreFailure(message: "会员购买记录无效，请恢复购买")
+                    }
+                    return
+                }
                 pending = true
                 _ = try? workspace?.store.call("reviewPurchasePending", ["value": .string(transaction.id)])
                 try await confirm(transaction, identity: identity, requestReview: true)
