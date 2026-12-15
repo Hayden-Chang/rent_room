@@ -51,5 +51,5 @@ struct SettingsPage: View {
 }
 struct CloseSheetButton: View {
     @Environment(\.dismiss) private var dismiss
-    var body: some View { Button(AppCopy.text("关闭")) { dismiss() } }
+    var body: some View { Button(AppCopy.text("关闭")) { dismiss() }.replayPublic() }
 }

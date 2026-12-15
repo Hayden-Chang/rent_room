@@ -28,20 +28,20 @@ struct BackupPage: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    AppText(importing ? "选择要导入的房源" : "选择要导出的房源").font(.system(size: 22, weight: .semibold)).frame(minHeight: 30.8)
+                    AppText(importing ? "选择要导入的房源" : "选择要导出的房源").replayPublic().font(.system(size: 22, weight: .semibold)).frame(minHeight: 30.8)
                     if importing {
                         VStack(spacing: 0) {
-                            Text(verbatim: fileName.isEmpty ? AppCopy.text("尚未选择 ZIP 文件") : fileName).font(.system(size: 12)).foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity, alignment: .leading)
-                            Button(AppCopy.text(input == nil ? "选择 ZIP 文件" : "重新选择 ZIP")) { choosing = true }
+                            Text(verbatim: fileName.isEmpty ? AppCopy.text("尚未选择 ZIP 文件") : fileName).replayPublic(when: fileName.isEmpty).font(.system(size: 12)).foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity, alignment: .leading)
+                            Button(AppCopy.text(input == nil ? "选择 ZIP 文件" : "重新选择 ZIP")) { choosing = true }.replayPublic()
                                 .font(.system(size: 14, weight: .medium)).foregroundStyle(XJTheme.primary).frame(minHeight: 44).disabled(busy)
                         }.padding(.horizontal, 16).padding(.vertical, 12).background(.white).clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                     if !error.isEmpty { AppText(error).font(.system(size: 14)).foregroundStyle(XJTheme.danger).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(XJTheme.dangerBackground).clipShape(RoundedRectangle(cornerRadius: 10)).accessibilityIdentifier("backup.error") }
                     if !houses.isEmpty {
                         HStack {
-                            AppText("共 \(houses.count) 套，已选 \(selected.count) 套").font(.system(size: 14))
+                            AppText("共 \(houses.count) 套，已选 \(selected.count) 套").replayPublic().font(.system(size: 14))
                             Spacer()
-                            Button(AppCopy.text(selected.count == houses.count ? "取消全选" : "全选")) { selected = selected.count == houses.count ? [] : Set(houses.map(\.id)); output = nil }
+                            Button(AppCopy.text(selected.count == houses.count ? "取消全选" : "全选")) { selected = selected.count == houses.count ? [] : Set(houses.map(\.id)); output = nil }.replayPublic()
                                 .font(.system(size: 14, weight: .medium)).foregroundStyle(XJTheme.primary).frame(minHeight: 44)
                         }.padding(.bottom, 12)
                     }
@@ -55,18 +55,18 @@ struct BackupPage: View {
                                         MPCheckbox(selected: selected.contains(house.id)).padding(.top, 4)
                                         VStack(alignment: .leading, spacing: 0) {
                                             HStack(spacing: 8) {
-                                                Text(verbatim: house["name"].string).font(.system(size: 17, weight: .semibold)).frame(minHeight: 25.5)
-                                                if house["archived"].bool { AppText("已归档").font(.system(size: 11)).padding(.horizontal, 8).padding(.vertical, 3).foregroundStyle(XJTheme.primary).background(XJTheme.soft).clipShape(RoundedRectangle(cornerRadius: 6)) }
+                                                Text(verbatim: house["name"].string).replayPrivate().font(.system(size: 17, weight: .semibold)).frame(minHeight: 25.5)
+                                                if house["archived"].bool { AppText("已归档").replayPublic().font(.system(size: 11)).padding(.horizontal, 8).padding(.vertical, 3).foregroundStyle(XJTheme.primary).background(XJTheme.soft).clipShape(RoundedRectangle(cornerRadius: 6)) }
                                             }
-                                            Text(verbatim: house["address"].string.isEmpty ? AppCopy.text("地址未填写") : house["address"].string).font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted).frame(minHeight: 18)
-                                            AppText("\(answerCount(house)) 条检查记录 · \(house["media"].array.count) 个影像").font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted).frame(minHeight: 18)
+                                            Text(verbatim: house["address"].string.isEmpty ? AppCopy.text("地址未填写") : house["address"].string).replayPrivate().font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted).frame(minHeight: 18)
+                                            AppText("\(answerCount(house)) 条检查记录 · \(house["media"].array.count) 个影像").replayPublic().font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted).frame(minHeight: 18)
                                         }.frame(maxWidth: .infinity, alignment: .leading)
                                     }.frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
                                 }.buttonStyle(.plain).accessibilityIdentifier("backup.select.\(house["name"].string)")
                                     .accessibilityAddTraits(selected.contains(house.id) ? .isSelected : [])
                                 if importing && selected.contains(house.id), workspace.store.house(house.id) != .null {
                                     XJTheme.line.frame(height: 1)
-                                    AppText("本机已有「\(workspace.store.house(house.id)["name"].string)」，请选择处理方式").font(.system(size: 12)).foregroundStyle(XJTheme.muted).padding(.vertical, 6)
+                                    AppText("本机已有「\(workspace.store.house(house.id)["name"].string)」，请选择处理方式").replayPrivate().font(.system(size: 12)).foregroundStyle(XJTheme.muted).padding(.vertical, 6)
                                     HStack(spacing: 8) {
                                         conflictButton("覆盖", mode: .replace, house: house.id)
                                         conflictButton("新增副本", mode: .copy, house: house.id)
@@ -75,7 +75,7 @@ struct BackupPage: View {
                             }
                         }.padding(.bottom, 12)
                     }
-                    if houses.isEmpty && !importing { AppText("还没有可导出的房源").font(.system(size: 14)).foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity).padding(.top, 56) }
+                    if houses.isEmpty && !importing { AppText("还没有可导出的房源").replayPublic().font(.system(size: 14)).foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity).padding(.top, 56) }
                 }.padding(16).disabled(busy)
             }
             VStack(spacing: 12) {

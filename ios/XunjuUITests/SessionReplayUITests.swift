@@ -1,3 +1,4 @@
+import UIKit
 import XCTest
 
 @MainActor
@@ -229,6 +230,27 @@ final class SessionReplayUITests: XCTestCase {
         checkSettings(app, enabled: false)
     }
 
+    // Compare the colored glyphs in the fixture with the SDK's own decoded snapshot.
+    private func markers(_ app: XCUIApplication) throws -> (icon: Int, title: Int, note: Int) {
+        let image = try XCTUnwrap(app.screenshot().image.cgImage)
+        let width = image.width, height = image.height
+        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: width, height: height,
+                bitsPerComponent: 8, bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        }
+        var icon = 0, title = 0, note = 0
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let r = pixels[i], g = pixels[i + 1], b = pixels[i + 2]
+            if r < 100 && g > 155 && b > 205 { icon += 1 }
+            if r > 210 && g > 95 && g < 190 && b < 70 { title += 1 }
+            if r > 140 && g < 115 && b > 165 { note += 1 }
+        }
+        return (icon, title, note)
+    }
+
     func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() throws {
         let app = launch("--replay-example")
         tapSwitch(app, expectOn: true)
@@ -237,6 +259,8 @@ final class SessionReplayUITests: XCTestCase {
         XCTAssertTrue(sample.isHittable)
         assertNoPromptOrBadge(app)
         capture("replay-07-synthetic", app)
+        let original = try markers(app)
+        XCTAssertGreaterThan(original.note, 50)
         let target = sample.frame
         sample.tap()
         XCTAssertEqual(sample.label, "已选示例")
@@ -248,5 +272,9 @@ final class SessionReplayUITests: XCTestCase {
         preview.tap()
         XCTAssertTrue(app.images["replay.review.frame"].waitForExistence(timeout: 4))
         capture("replay-08-sdk-frame", app)
+        let replay = try markers(app)
+        XCTAssertEqual(replay.note, 0)
+        XCTAssertGreaterThan(replay.icon, 50)
+        XCTAssertGreaterThan(replay.title, 50)
     }
 }

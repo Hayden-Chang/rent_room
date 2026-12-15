@@ -55,7 +55,7 @@ struct MediaPreviewSheet: View {
             Group {
                 if item.kind == .video { InlineMediaVideo(url: item.url).accessibilityIdentifier("media.preview.video") }
                 else if let url = item.url, let image = UIImage(contentsOfFile: url.path) {
-                    Image(uiImage: image).resizable().scaledToFit().accessibilityIdentifier(imageIdentifier)
+                    Image(uiImage: image).resizable().scaledToFit().replayPrivate().accessibilityIdentifier(imageIdentifier)
                 }
             }.padding(16).navigationTitle(AppCopy.text("影像预览")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { CloseSheetButton().accessibilityIdentifier("media.preview.close") } }

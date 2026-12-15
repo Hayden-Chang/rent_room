@@ -37,7 +37,7 @@ struct InspectionFieldRow: View {
             }
             FieldRelatedMedia(workspace: workspace, houseID: houseID, fieldID: field.id)
         }.fullScreenCover(isPresented: $editingNote) {
-            MPNoteSheet(title: AppCopy.fieldLabel(field["label"].string, id: field.id) + " · " + AppCopy.text("备注"), rawTitle: true, text: $noteText, readonly: readonly, error: noteError,
+            MPNoteSheet(title: AppCopy.fieldLabel(field["label"].string, id: field.id) + " · " + AppCopy.text("备注"), rawTitle: true, privateTitle: field.id.hasPrefix("cost_"), text: $noteText, readonly: readonly, error: noteError,
                 close: { editingNote = false }, save: {
                     do {
                         try workspace.store.answer(houseID, field: field.id, property: "note", value: .string(String(noteText.prefix(10000))))

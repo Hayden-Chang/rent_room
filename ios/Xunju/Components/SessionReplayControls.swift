@@ -1,4 +1,19 @@
+import PostHog
 import SwiftUI
+
+extension View {
+    /// Only for app-authored labels and artwork. Never opt out a screen, form or
+    /// button that also contains user text, pictures, or imported values.
+    func replayPublic() -> some View { postHogNoMask() }
+
+    func replayPrivate() -> some View { postHogMask() }
+
+    /// Reused display slots can contain either built-in copy or private content.
+    /// Decide by the data source, never by matching the displayed string.
+    @ViewBuilder func replayPublic(when isPublic: Bool) -> some View {
+        if isPublic { replayPublic() } else { replayPrivate() }
+    }
+}
 
 struct SessionReplaySettingsRow: View {
     let session: ReplaySession
@@ -42,7 +57,7 @@ struct ReplayLaunchPrompt: ViewModifier {
             Button(english ? "Allow" : "允许") { session.consent(isForeground: phase == .active) }
         } message: {
             Text(english
-                 ? "We send screenshots with text and images masked, touch locations and an anonymous ID to PostHog for session replay. Sharing resumes each time you open the app until you turn it off in Settings."
+                 ? "We send screenshots with private content masked, touch locations and an anonymous ID to PostHog for session replay. Sharing resumes each time you open the app until you turn it off in Settings."
                  : "共享其他非个人数据以改进应用。随时在“设置”中将其关闭。")
         }
     }

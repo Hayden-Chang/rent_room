@@ -48,7 +48,7 @@ struct LocalSettingsSurface: View {
                         .frame(minHeight: 60).accessibilityIdentifier("local-settings.onboarding")
                 }
             }
-            AppText("数据与备份").font(.system(size: 16, weight: .semibold)).padding(.top, 8)
+            AppText("数据与备份").replayPublic().font(.system(size: 16, weight: .semibold)).padding(.top, 8)
             XJCard(verticalPadding: 4) { VStack(spacing: 0) { row(.importFile); row(.export) } }
             XJCard(verticalPadding: 4) { row(.permissions, showsDivider: false) }
             if let replay, replay.isAvailable {
@@ -65,7 +65,7 @@ struct LocalSettingsSurface: View {
             }
             XJCard(verticalPadding: 4) { TouchTrailSettingsRow() }
             XJCard(verticalPadding: 4) {
-                HStack { AppText("版本"); Spacer(); Text(verbatim: version).foregroundStyle(XJTheme.muted) }
+                HStack { AppText("版本"); Spacer(); Text(verbatim: version).foregroundStyle(XJTheme.muted) }.replayPublic()
                     .font(.system(size: 14)).frame(minHeight: 50)
             }
         }.foregroundStyle(XJTheme.ink).buttonStyle(.plain)
@@ -76,9 +76,9 @@ struct LocalSettingsSurface: View {
     }
     private func menu(_ title: String, detail: String = "", rawDetail: Bool = false, showsDivider: Bool = true) -> some View {
         HStack(spacing: 16) {
-            AppText(title).fontWeight(.medium).fixedSize()
+            AppText(title).replayPublic().fontWeight(.medium).fixedSize()
             Spacer(minLength: 0)
-            Text(verbatim: (rawDetail ? detail : AppCopy.text(detail)) + (detail.isEmpty ? "›" : " ›"))
+            Text(verbatim: (rawDetail ? detail : AppCopy.text(detail)) + (detail.isEmpty ? "›" : " ›")).replayPublic(when: !rawDetail)
                 .font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted).lineLimit(1)
         }.font(.system(size: 14)).frame(minHeight: 50).contentShape(Rectangle())
             .overlay(alignment: .bottom) { if showsDivider { XJTheme.line.frame(height: 1) } }
@@ -98,11 +98,11 @@ struct AccountFreeCapacitySurface: View {
         VStack(spacing: 16) {
             PropertyCreditsSurface(remaining: remaining, price: price,
                 activity: activity, error: error, purchase: purchase, restore: restore)
-            AppText("通过 App Store 购买，无需注册或登录看房搭子。购买与恢复需要联网，房源记录保存在本机。")
+            AppText("通过 App Store 购买，无需注册或登录看房搭子。购买与恢复需要联网，房源记录保存在本机。").replayPublic()
                 .font(.system(size: 13)).foregroundStyle(XJTheme.muted)
             HStack(spacing: 24) {
                 ForEach([LegalPage.privacy, .terms], id: \.self) { page in
-                    Button(AppCopy.text(page.title)) { openLegal(page) }.accessibilityIdentifier("legal.\(page.rawValue)")
+                    Button(AppCopy.text(page.title)) { openLegal(page) }.replayPublic().accessibilityIdentifier("legal.\(page.rawValue)")
                 }
             }.font(.system(size: 13)).buttonStyle(.plain).foregroundStyle(XJTheme.primary)
         }

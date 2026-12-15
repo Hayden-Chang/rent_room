@@ -222,11 +222,11 @@ private struct MediaDetailPage: View {
                         if media["type"].string == "video" { VideoPlayer(player: AVPlayer(url: url)).frame(height: 320).postHogMask() }
                         else if let image = UIImage(contentsOfFile: url.path) { Image(uiImage: image).resizable().scaledToFit().postHogMask() }
                     }
-                    Text(verbatim: media["caption"].string).font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
+                    Text(verbatim: media["caption"].string).replayPrivate().font(.system(size: 14)).frame(maxWidth: .infinity, alignment: .leading)
                     if !readonly {
                         Button(AppCopy.text("编辑影像备注")) { note = true }.buttonStyle(XJButtonStyle(primary: false))
                         Button(AppCopy.text("关联检查项")) { linking = true }.buttonStyle(XJButtonStyle(primary: false))
-                        Button(AppCopy.text("删除影像"), role: .destructive) { deleting = true }
+                        Button(AppCopy.text("删除影像"), role: .destructive) { deleting = true }.replayPublic()
                     }
                 }.padding(16)
             }.navigationTitle(AppCopy.text("影像")).navigationBarTitleDisplayMode(.inline)
@@ -240,8 +240,11 @@ private struct MediaDetailPage: View {
                 .sheet(isPresented: $linking) {
                     NavigationStack {
                         List {
-                            Button(AppCopy.text("不关联检查项")) { link("") }
-                            ForEach(targets.filter { search.isEmpty || $0["label"].string.localizedCaseInsensitiveContains(search) || AppCopy.fieldLabel($0["label"].string, id: $0.id).localizedCaseInsensitiveContains(search) }, id: \.id) { target in Button(AppCopy.fieldLabel(target["label"].string, id: target.id)) { link(target.id) } }
+                            Button(AppCopy.text("不关联检查项")) { link("") }.replayPublic()
+                            ForEach(targets.filter { search.isEmpty || $0["label"].string.localizedCaseInsensitiveContains(search) || AppCopy.fieldLabel($0["label"].string, id: $0.id).localizedCaseInsensitiveContains(search) }, id: \.id) { target in
+                                Button(AppCopy.fieldLabel(target["label"].string, id: target.id)) { link(target.id) }
+                                    .replayPublic(when: !target.id.hasPrefix("cost_"))
+                            }
                         }.searchable(text: $search, prompt: AppCopy.text("搜索检查项")).navigationTitle(AppCopy.text("关联检查项"))
                             .toolbar { ToolbarItem(placement: .cancellationAction) { CloseSheetButton() } }
                     }

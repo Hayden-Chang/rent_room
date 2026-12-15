@@ -154,10 +154,10 @@ struct XiaodaSwipeTarget: View {
                     let travel = reduceMotion ? 0.5 : min(1, max(0, (phase - 0.22) / 0.48))
                     ZStack(alignment: .leading) {
                         HStack(spacing: 0) {
-                            Image(systemName: "chevron.left").font(.system(size: 16, weight: .bold))
+                            Image(systemName: "chevron.left").replayPublic().font(.system(size: 16, weight: .bold))
                             LinearGradient(colors: [XiaodaTutorialLayout.accent, XiaodaTutorialLayout.accent.opacity(0.1)], startPoint: .leading, endPoint: .trailing).frame(width: 110, height: 4)
                         }.foregroundStyle(XiaodaTutorialLayout.accent)
-                        Image("coach-hand").resizable().scaledToFit().frame(width: 48, height: 52)
+                        Image("coach-hand").resizable().replayPublic().scaledToFit().frame(width: 48, height: 52)
                             .offset(x: 104 * (1 - travel))
                             .opacity(reduceMotion || (phase >= 0.12 && phase < 0.85) ? 1 : 0)
                     }.frame(width: 160, height: 52)

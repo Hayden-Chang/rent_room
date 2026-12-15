@@ -29,6 +29,8 @@ struct ReplayProject: Decodable {
 
         config.sessionReplay = true
         let replay = config.sessionReplayConfig
+        // Keep new and system-managed content covered by default. Only app-authored
+        // views explicitly opt out in SessionReplayControls.
         replay.maskAllTextInputs = true
         replay.maskAllImages = true
         replay.maskAllSandboxedViews = true

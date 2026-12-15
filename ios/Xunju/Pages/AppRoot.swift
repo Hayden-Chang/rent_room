@@ -10,7 +10,7 @@ struct AppRoot: View {
             if let workspace { WorkspaceRoot(workspace: workspace) }
             else if !launchError.isEmpty {
                 VStack(spacing: 16) {
-                    AppText("本机记录暂时无法打开").font(.headline)
+                    AppText("本机记录暂时无法打开").replayPublic().font(.headline)
                     AppText(launchError).font(.subheadline)
                     Button(AppCopy.text("重试"), action: load).buttonStyle(XJButtonStyle(primary: true))
                 }.padding(24)
@@ -128,7 +128,7 @@ private struct WorkspaceRoot: View {
                         .navigationTitle(AppCopy.text(RegionalCopy.text("settings.currency", language: workspace.regional.language)))
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar { ToolbarItem(placement: .confirmationAction) {
-                            Button(AppCopy.text("完成")) { workspace.currencyLocation.showsManualSelection = false }
+                            Button(AppCopy.text("完成")) { workspace.currencyLocation.showsManualSelection = false }.replayPublic()
                         } }
                 }
             }
@@ -147,7 +147,7 @@ struct XJTabBar: View {
                 Button { selection = name } label: {
                     VStack(spacing: items.count == 4 ? 1 : 3) {
                         XJIcon(name: icon + (selection == name ? "-selected" : "-default"))
-                        AppText(name + (items.count == 4 && name == "影像" ? " \(mediaCount)" : items.count == 4 && name == "问题" ? " \(issueCount)" : "")).font(.system(size: items.count == 4 ? 13 : 10, weight: items.count == 4 ? .medium : .regular))
+                        AppText(name + (items.count == 4 && name == "影像" ? " \(mediaCount)" : items.count == 4 && name == "问题" ? " \(issueCount)" : "")).replayPublic().font(.system(size: items.count == 4 ? 13 : 10, weight: items.count == 4 ? .medium : .regular))
                     }.frame(maxWidth: .infinity, minHeight: items.count == 4 ? 48 : 50).contentShape(Rectangle())
                         .foregroundStyle(selection == name ? XJTheme.primary : Color(red: 141 / 255, green: 149 / 255, blue: 163 / 255))
                 }.buttonStyle(MPStaticButtonStyle()).accessibilityIdentifier("tab.\(name)")
@@ -185,7 +185,7 @@ struct TextPrompt: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 16) {
-                TextField(AppCopy.text(placeholder), text: $text).textFieldStyle(.roundedBorder)
+                TextField(AppCopy.text(placeholder), text: $text).replayPrivate().textFieldStyle(.roundedBorder)
                     .accessibilityIdentifier("prompt.text").focused($focused)
                     .onChange(of: text) { _, value in if value.count > maxLength { text = String(value.prefix(maxLength)) } }
                 if !error.isEmpty {
@@ -195,13 +195,13 @@ struct TextPrompt: View {
                 Spacer()
             }.padding(20).background(XJTheme.background).navigationTitle(AppCopy.text(title)).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(AppCopy.text("取消")) { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(AppCopy.text("取消")) { dismiss() }.replayPublic() }
                     ToolbarItem(placement: .confirmationAction) {
                         Button(AppCopy.text("确定")) {
                             do { try save(text.trimmingCharacters(in: .whitespacesAndNewlines)); dismiss() }
                             catch { self.error = error.localizedDescription }
                         }
-                            .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                            .replayPublic().disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                             .accessibilityIdentifier("prompt.confirm")
                     }
                 }.onAppear { focused = true }

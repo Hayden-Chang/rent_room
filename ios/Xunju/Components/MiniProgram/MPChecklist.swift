@@ -141,12 +141,12 @@ struct MPFieldRow: View {
                 }
                 HStack(spacing: 8) {
                     HStack(spacing: 8) {
-                        Text(verbatim: (item.currency.map { AppCopy.moneyLabel(item.title, currency: $0, verbatim: item.id.hasPrefix("cost_")) } ?? AppCopy.text(item.title)) + (item.multiple ? AppCopy.text(" · 多选") : ""))
+                        Text(verbatim: (item.currency.map { AppCopy.moneyLabel(item.title, currency: $0, verbatim: item.id.hasPrefix("cost_")) } ?? AppCopy.text(item.title)) + (item.multiple ? AppCopy.text(" · 多选") : "")).replayPublic(when: !item.id.hasPrefix("cost_"))
                             .font(.system(size: item.heading ? 14 : 13, weight: item.heading ? .semibold : .regular))
                             .foregroundStyle(problemInk).multilineTextAlignment(.leading)
                             .accessibilityIdentifier("mp.field.title.\(item.id)")
                             .accessibilityValue(AppCopy.text(item.heading && item.collapsible ? (state.expanded ? "已展开" : "已折叠") : ""))
-                        if item.heading && item.collapsible { AppText(state.expanded ? "⌃" : "⌄").font(.system(size: 11)).foregroundStyle(XJTheme.muted).accessibilityHidden(true) }
+                        if item.heading && item.collapsible { AppText(state.expanded ? "⌃" : "⌄").replayPublic().font(.system(size: 11)).foregroundStyle(XJTheme.muted).accessibilityHidden(true) }
                     }.frame(maxWidth: item.kind == .text ? 104 : .infinity, minHeight: height, alignment: .leading)
                         .contentShape(Rectangle()).onTapGesture {
                             if !coordinator.consumeTap(), item.heading && item.collapsible {
@@ -161,7 +161,7 @@ struct MPFieldRow: View {
             }.clipped().contentShape(Rectangle())
             if !item.inline && !item.heading { answer.padding(.top, 6).allowsHitTesting(offset == 0) }
             if !item.description.isEmpty {
-                AppText(item.description).font(.system(size: 12)).foregroundStyle(XJTheme.muted)
+                AppText(item.description).replayPublic(when: !item.id.hasPrefix("cost_")).font(.system(size: 12)).foregroundStyle(XJTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 8)
                     .accessibilityIdentifier("mp.field.description.\(item.id)")
             }
@@ -169,15 +169,15 @@ struct MPFieldRow: View {
                 TextField(AppCopy.text(focused ? "" : "请填写其他内容"), text: $state.otherText).focused($focused).font(.system(size: 13)).padding(.horizontal, 12).frame(height: 44)
                     .background(.white).overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line)).padding(.top, 8).disabled(readonly)
                     .onChange(of: state.otherText) { state.otherText = String(state.otherText.prefix(2000)) }
-                    .accessibilityIdentifier("mp.field.other.\(item.id)")
+                    .accessibilityIdentifier("mp.field.other.\(item.id)").replayPrivate()
             }
             if !state.note.isEmpty {
                 Button { if !coordinator.consumeTap() { note() } } label: {
-                    Text(verbatim: state.note).font(.system(size: 12)).foregroundStyle(XJTheme.noteInk).multilineTextAlignment(.leading)
+                    Text(verbatim: state.note).replayPrivate().font(.system(size: 12)).foregroundStyle(XJTheme.noteInk).multilineTextAlignment(.leading)
                         .lineLimit(item.heading ? nil : 2).frame(maxWidth: .infinity, alignment: .leading)
                 }.buttonStyle(.plain).padding(.top, 8)
             }
-            if !item.photoRef.isEmpty { AppText("原照片编号：" + item.photoRef).font(.system(size: 11)).foregroundStyle(XJTheme.muted).padding(.top, 4) }
+            if !item.photoRef.isEmpty { AppText("原照片编号：" + item.photoRef).replayPrivate().font(.system(size: 11)).foregroundStyle(XJTheme.muted).padding(.top, 4) }
         }.padding(.vertical, item.inline ? 2 : item.heading ? 4 : 12).padding(.top, item.kind == .group ? 8 : 0)
             .background(state.flagged ? XJTheme.dangerBackground : .clear)
             .clipShape(RoundedRectangle(cornerRadius: state.flagged ? 8 : 0))
@@ -198,8 +198,8 @@ struct MPFieldRow: View {
             HStack(spacing: 8) {
                 Button { if !coordinator.consumeTap() { wheel?() } } label: {
                     HStack(spacing: 8) {
-                        Text(verbatim: spec.display(state.text)).lineLimit(1)
-                        Image(systemName: "chevron.down").font(.system(size: 10))
+                        Text(verbatim: spec.display(state.text)).replayPublic(when: state.text.isEmpty).lineLimit(1)
+                        Image(systemName: "chevron.down").replayPublic().font(.system(size: 10))
                     }.font(.system(size: 13)).foregroundStyle(state.text.isEmpty ? XJTheme.muted : XJTheme.ink)
                         .padding(.horizontal, 12).frame(minWidth: measurement == nil ? 96 : Self.measurementWheelMinimumWidth, minHeight: 44)
                         .background(.white).overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line))
@@ -207,14 +207,14 @@ struct MPFieldRow: View {
                     .accessibilityValue(spec.display(state.text))
                 if item.allowsNone { noneOption }
                 if let measurement {
-                    Button(AppCopy.text("查询")) { if !coordinator.consumeTap() { measurement.perform() } }
+                    Button(AppCopy.text("查询")) { if !coordinator.consumeTap() { measurement.perform() } }.replayPublic()
                         .font(.system(size: 13)).padding(.horizontal, 10).frame(height: 44).foregroundStyle(XJTheme.primary)
                         .background(XJTheme.soft).clipShape(RoundedRectangle(cornerRadius: 8)).buttonStyle(.plain)
                         .disabled(readonly).accessibilityIdentifier("measurement.\(item.id)")
                 }
             }
         } else if item.kind == .date {
-            Button(AppCopy.text(state.text.isEmpty ? "选择日期" : state.text)) { if !coordinator.consumeTap() { datePicker = true } }
+            Button(AppCopy.text(state.text.isEmpty ? "选择日期" : state.text)) { if !coordinator.consumeTap() { datePicker = true } }.replayPublic(when: state.text.isEmpty)
                 .font(.system(size: 13)).padding(.horizontal, 12).frame(minHeight: 44)
                 .background(.white).overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line))
                 .buttonStyle(.plain).disabled(readonly).accessibilityIdentifier("mp.field.input.\(item.id)")
@@ -226,11 +226,11 @@ struct MPFieldRow: View {
                 .padding(.horizontal, measurement == nil ? 12 : 8).frame(width: item.kind == .number ? (measurement == nil ? 96 : 76) : nil, height: 44)
                 .frame(maxWidth: item.kind == .text ? .infinity : nil)
                 .background(.white).overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line)).disabled(readonly || state.noneSelected)
-                .onChange(of: state.text) { state.text = String(state.text.prefix(2000)) }.accessibilityIdentifier("mp.field.input.\(item.id)")
+                .onChange(of: state.text) { state.text = String(state.text.prefix(2000)) }.accessibilityIdentifier("mp.field.input.\(item.id)").replayPrivate()
                 if item.allowsNone { noneOption }
                 if let measurement {
-                    if measurement.kind == .speed { AppText("Mbps").font(.system(size: 11)).foregroundStyle(XJTheme.muted) }
-                    Button(AppCopy.text(measurement.kind == .speed ? "测试" : "查询")) { if !coordinator.consumeTap() { measurement.perform() } }
+                    if measurement.kind == .speed { AppText("Mbps").replayPublic().font(.system(size: 11)).foregroundStyle(XJTheme.muted) }
+                    Button(AppCopy.text(measurement.kind == .speed ? "测试" : "查询")) { if !coordinator.consumeTap() { measurement.perform() } }.replayPublic()
                         .font(.system(size: 13)).padding(.horizontal, 10).frame(height: 44).foregroundStyle(XJTheme.primary)
                         .background(XJTheme.soft).clipShape(RoundedRectangle(cornerRadius: 8)).buttonStyle(.plain)
                         .disabled(readonly).accessibilityIdentifier("measurement.\(item.id)")
@@ -241,15 +241,15 @@ struct MPFieldRow: View {
                 if !item.stats.isEmpty {
                     if let progress = item.progress {
                         HStack(spacing: 8) {
-                            if item.issueCount > 0 { AppText("\(item.issueCount) 个问题").foregroundStyle(XJTheme.danger) }
+                            if item.issueCount > 0 { AppText("\(item.issueCount) 个问题").replayPublic().foregroundStyle(XJTheme.danger) }
                             GeometryReader { geometry in
                                 Capsule().fill(XJTheme.soft)
                                 Capsule().fill(progress == 1 ? Color(red: 22/255, green: 163/255, blue: 74/255) : XJTheme.primary)
                                     .frame(width: geometry.size.width * max(0, min(1, progress)))
                             }.frame(width: 48, height: 4)
-                            AppText(item.stats).monospacedDigit().foregroundStyle(XJTheme.muted).frame(minWidth: 40, alignment: .trailing)
+                            AppText(item.stats).replayPublic().monospacedDigit().foregroundStyle(XJTheme.muted).frame(minWidth: 40, alignment: .trailing)
                         }.font(.system(size: 12)).accessibilityElement(children: .combine)
-                    } else { AppText(item.stats).font(.system(size: 12)).foregroundStyle(XJTheme.muted).fixedSize() }
+                    } else { AppText(item.stats).replayPublic().font(.system(size: 12)).foregroundStyle(XJTheme.muted).fixedSize() }
                 }
                 if item.skippable { option("不涉及", selected: state.skipped, isSkip: true) { state.skipped.toggle() } }
                 if !state.skipped {
@@ -273,7 +273,7 @@ struct MPFieldRow: View {
                 feedback(.selection)
             }
         } label: {
-            AppText(title).font(.system(size: isSkip ? 12 : 13, weight: item.heading && !isSkip ? .semibold : .regular))
+            AppText(title).replayPublic().font(.system(size: isSkip ? 12 : 13, weight: item.heading && !isSkip ? .semibold : .regular))
                 .fixedSize(horizontal: true, vertical: false).padding(.horizontal, item.inline ? 10 : 14).frame(minWidth: 44, minHeight: 44)
                 .foregroundStyle(selected ? XJTheme.primary : XJTheme.ink).background(selected ? XJTheme.soft : XJTheme.background)
                 .clipShape(RoundedRectangle(cornerRadius: 6))
@@ -322,12 +322,12 @@ struct MPChecklistSurface<Content: View>: View {
                     Color.clear.frame(height: 28).id("top").background { if let scrollPosition { NativeScrollProbe(position: scrollPosition) } }
                     MPCard {
                         VStack(spacing: 0) {
-                            HStack { AppText("总进度").font(.system(size: 17, weight: .semibold)).frame(height: 25.5); Spacer(); AppText("\(done) / \(total)").font(.system(size: 14)) }
+                            HStack { AppText("总进度").replayPublic().font(.system(size: 17, weight: .semibold)).frame(height: 25.5); Spacer(); AppText("\(done) / \(total)").replayPublic().font(.system(size: 14)) }
                             GeometryReader { geometry in
                                 Capsule().fill(XJTheme.soft)
                                 Capsule().fill(XJTheme.primary).frame(width: geometry.size.width * CGFloat(done) / CGFloat(max(1, total)))
                             }.frame(height: 5).padding(.top, 14).padding(.bottom, 10)
-                            HStack { Spacer(); AppText("\(issues) 项有问题").foregroundStyle(XJTheme.danger) }.font(.system(size: 12)).frame(height: 18)
+                            HStack { Spacer(); AppText("\(issues) 项有问题").replayPublic().foregroundStyle(XJTheme.danger) }.font(.system(size: 12)).frame(height: 18)
                         }
                     }
                     if guidance != .null { XiaodaGuidanceCard(prompt: guidance, action: guidanceAction).padding(.top, 12).id("xiaoda.guide") }
@@ -335,7 +335,7 @@ struct MPChecklistSurface<Content: View>: View {
                         HStack(spacing: 8) {
                             ForEach(["全部", "房源", "现场", "询问签约"], id: \.self) { value in
                                 Button { if !coordinator.consumeTap() { phase = value } } label: {
-                                    AppText(["房源":"基本情况", "现场":"现场检查", "询问签约":"费用与合同"][value] ?? value)
+                                    AppText(["房源":"基本情况", "现场":"现场检查", "询问签约":"费用与合同"][value] ?? value).replayPublic()
                                         .font(.system(size: 13, weight: .medium))
                                         .frame(width: max(0, geometry.size.width - 24) / 4.25 * (value == "询问签约" ? 1.25 : 1), height: 44)
                                         .background(phase == value ? XJTheme.soft : .white).clipShape(Capsule())
@@ -345,7 +345,7 @@ struct MPChecklistSurface<Content: View>: View {
                     }.frame(height: 44).padding(.vertical, 14).anchorPreference(key: CoachAnchors.self, value: .bounds) { [1:$0] }
                     HStack(spacing: 8) {
                         TextField(AppCopy.text("搜索检查项、结果或备注"), text: $query, prompt: AppText("搜索检查项、结果或备注").foregroundStyle(Color(white: 0.5))).font(.system(size: 14)).padding(.horizontal, 12).frame(height: 44).background(.white).clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line)).accessibilityIdentifier("mp.checklist.search")
+                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line)).accessibilityIdentifier("mp.checklist.search").replayPrivate()
                         Button { if !coordinator.consumeTap() { showFilters.toggle() } } label: {
                             HStack(spacing: 8) {
                                 AppText("筛选" + (filters.isEmpty ? "" : " \(filters.count)"))
@@ -360,7 +360,7 @@ struct MPChecklistSurface<Content: View>: View {
                                     guard !coordinator.consumeTap() else { return }
                                     if value == "全部" { filters = [] } else if !filters.insert(value).inserted { filters.remove(value) }
                                 } label: {
-                                    AppText(value).font(.system(size: 13)).padding(.horizontal, 14).frame(minHeight: 44)
+                                    AppText(value).replayPublic().font(.system(size: 13)).padding(.horizontal, 14).frame(minHeight: 44)
                                         .foregroundStyle((value == "全部" ? filters.isEmpty : filters.contains(value)) ? XJTheme.primary : XJTheme.ink)
                                         .background((value == "全部" ? filters.isEmpty : filters.contains(value)) ? XJTheme.soft : .white).clipShape(Capsule())
                                 }.buttonStyle(.plain)

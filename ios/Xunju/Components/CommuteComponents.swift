@@ -10,15 +10,15 @@ struct CommuteEndpointRow: View {
     var body: some View {
         Button(action: edit) {
             HStack(spacing: 12) {
-                AppText(origin ? "起" : "终").font(.system(size: 12))
+                AppText(origin ? "起" : "终").replayPublic().font(.system(size: 12))
                     .foregroundStyle(origin ? XJTheme.primary : Color(red: 36 / 255, green: 123 / 255, blue: 91 / 255))
                     .frame(width: 26, height: 26).background(origin ? XJTheme.soft : Color(red: 228 / 255, green: 243 / 255, blue: 237 / 255)).clipShape(Circle())
                 VStack(alignment: .leading, spacing: 2) {
-                    AppText(origin ? "房源" : "上班地点").font(.system(size: 11)).foregroundStyle(XJTheme.muted)
-                    Text(verbatim: address.isEmpty ? AppCopy.text(origin ? "选择房源位置" : "未设置上班地点") : address).font(.system(size: 14)).foregroundStyle(XJTheme.ink).lineLimit(2)
-                    if !address.isEmpty && !hasPoint { AppText("请补选地图位置").font(.system(size: 11)).foregroundStyle(XJTheme.danger) }
+                    AppText(origin ? "房源" : "上班地点").replayPublic().font(.system(size: 11)).foregroundStyle(XJTheme.muted)
+                    Text(verbatim: address.isEmpty ? AppCopy.text(origin ? "选择房源位置" : "未设置上班地点") : address).replayPublic(when: address.isEmpty).font(.system(size: 14)).foregroundStyle(XJTheme.ink).lineLimit(2)
+                    if !address.isEmpty && !hasPoint { AppText("请补选地图位置").replayPublic().font(.system(size: 11)).foregroundStyle(XJTheme.danger) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
-                AppText(address.isEmpty && !origin ? "设置 ›" : "更改 ›").font(.system(size: 12)).foregroundStyle(XJTheme.primary)
+                AppText(address.isEmpty && !origin ? "设置 ›" : "更改 ›").replayPublic().font(.system(size: 12)).foregroundStyle(XJTheme.primary)
             }.padding(.vertical, 14).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier(origin ? "route.origin" : "route.destination")
     }
@@ -39,13 +39,13 @@ struct CommuteRouteCard: View {
         Button(action: choose) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    (AppText("\(route.minutes)").font(.system(size: 26, weight: .semibold)) + AppText(" 分钟").font(.system(size: 13)))
+                    (AppText("\(route.minutes)").font(.system(size: 26, weight: .semibold)) + AppText(" 分钟").font(.system(size: 13))).replayPrivate()
                         .foregroundStyle(XJTheme.ink)
                     Spacer()
-                    Image(systemName: selected ? "checkmark" : "circle").font(.system(size: 20)).foregroundStyle(XJTheme.primary)
+                    Image(systemName: selected ? "checkmark" : "circle").replayPublic().font(.system(size: 20)).foregroundStyle(XJTheme.primary)
                 }
-                AppText(route.title).font(.system(size: 14)).foregroundStyle(XJTheme.ink)
-                AppText(route.distance + (route.transit ? " · 步行 \(route.walk) · " + (route.transfers > 0 ? "换乘 \(route.transfers) 次" : "无需换乘") : ""))
+                AppText(route.title).replayPrivate().font(.system(size: 14)).foregroundStyle(XJTheme.ink)
+                AppText(route.distance + (route.transit ? " · 步行 \(route.walk) · " + (route.transfers > 0 ? "换乘 \(route.transfers) 次" : "无需换乘") : "")).replayPrivate()
                     .font(.system(size: 12)).foregroundStyle(XJTheme.muted)
             }.frame(maxWidth: .infinity, alignment: .leading).padding(16)
                 .background(selected ? Color(red: 244 / 255, green: 244 / 255, blue: 1) : .white)
@@ -69,13 +69,13 @@ struct CommuteRouteMap: View {
                         MapPolyline(coordinates: paths[index].map(\.coordinate)).stroke(XJTheme.primary, lineWidth: 5)
                     }
                 }.mapStyle(.standard(elevation: .flat, pointsOfInterest: .excludingAll, showsTraffic: false))
+                    .postHogMask()
             } else {
-                AppText("选择起终点后，在这里查看通行路线").font(.system(size: 13)).foregroundStyle(XJTheme.muted)
+                AppText("选择起终点后，在这里查看通行路线").replayPublic().font(.system(size: 13)).foregroundStyle(XJTheme.muted)
                     .frame(maxWidth: .infinity, maxHeight: .infinity).padding(24)
             }
         }.frame(height: 240).background(XJTheme.soft).clipShape(RoundedRectangle(cornerRadius: 14))
             .accessibilityIdentifier("route.map")
-            .postHogMask()
     }
 }
 
@@ -91,7 +91,7 @@ struct CommuteRouteFooter: View {
                 .buttonStyle(XJButtonStyle()).frame(width: unit)
                 .accessibilityIdentifier("route.cancel")
             Button(action: confirm) { AppText(minutes.map { "确定并填入 \($0) 分钟" } ?? "确定并填入").frame(minHeight: 46) }
-                .buttonStyle(XJButtonStyle(primary: true)).frame(width: unit * 2)
+                .buttonStyle(XJButtonStyle(primary: true, privateLabel: minutes != nil)).frame(width: unit * 2)
                 .disabled(busy || minutes == nil).opacity(busy || minutes == nil ? 0.45 : 1)
                 .accessibilityIdentifier("route.confirm")
         }

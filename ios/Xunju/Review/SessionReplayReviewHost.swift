@@ -80,6 +80,7 @@ struct SessionReplayReviewHost: View {
         settings(probe.session)
             .modifier(ReplayLifecycle(session: probe.session))
             .environment(\.regionalLanguage, english ? .english : .chinese)
+            .onAppear { AppLanguage.shared.value = english ? .english : .chinese }
     }
 
     private func settings(_ session: ReplaySession) -> some View {
@@ -91,10 +92,22 @@ struct SessionReplayReviewHost: View {
                 if example {
                     XJCard {
                         VStack(spacing: 12) {
-                            Image("empty-art").resizable().scaledToFit().frame(height: 100)
-                            Text("测试房源 · 晴天花园 302")
-                            Text("模拟备注 123456")
-                        }.frame(maxWidth: .infinity).postHogMask()
+                            HStack {
+                                Image(systemName: "house.fill").foregroundStyle(.cyan).replayPublic()
+                                AppText("我的房源").foregroundStyle(.orange).replayPublic()
+                            }.font(.title.bold())
+                            VStack {
+                                Image("empty-art").resizable().scaledToFit().frame(height: 84)
+                                Text("测试房源 · 晴天花园 302")
+                                Text("模拟备注 123456").foregroundStyle(.purple)
+                            }.replayPrivate()
+                            MPFieldRow(item: MPFieldItem(id: "window", title: "窗户密封", options: ["是", "否"]),
+                                       state: .constant(MPFieldState(note: "模拟备注 456789")),
+                                       coordinator: MPSwipeCoordinator(), note: {}, capture: {})
+                            MPFieldRow(item: MPFieldItem(id: "cost_custom", title: "模拟私人费用", kind: .number),
+                                       state: .constant(MPFieldState(text: "1234")),
+                                       coordinator: MPSwipeCoordinator(), note: {}, capture: {})
+                        }.frame(maxWidth: .infinity)
                     }
                     if session.enabled {
                         // Keep the target in the first frame. Only enable it after the SDK is ready.

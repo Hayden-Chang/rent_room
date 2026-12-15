@@ -124,13 +124,13 @@ struct MPConfirmation: View {
         ZStack {
             XJTheme.ink.opacity(0.38).ignoresSafeArea()
             VStack(spacing: 0) {
-                AppText(title).font(.system(size: 17, weight: .semibold)).padding(.top, 24)
-                AppText(message).font(.system(size: 14)).foregroundStyle(XJTheme.muted).multilineTextAlignment(.center).padding(24)
+                AppText(title).replayPublic().font(.system(size: 17, weight: .semibold)).padding(.top, 24)
+                AppText(message).replayPublic().font(.system(size: 14)).foregroundStyle(XJTheme.muted).multilineTextAlignment(.center).padding(24)
                 HStack(spacing: 0) {
-                    Button(action: cancel) { AppText(cancelTitle).frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle()) }
+                    Button(action: cancel) { AppText(cancelTitle).replayPublic().frame(maxWidth: .infinity, minHeight: 52).contentShape(Rectangle()) }
                         .foregroundStyle(XJTheme.muted).accessibilityIdentifier("mp.confirm.cancel")
                     XJTheme.line.frame(width: 1, height: 52)
-                    Button(AppCopy.text(confirmTitle), action: confirm).frame(maxWidth: .infinity, minHeight: 52).foregroundStyle(destructive ? XJTheme.danger : XJTheme.primary)
+                    Button(AppCopy.text(confirmTitle), action: confirm).replayPublic().frame(maxWidth: .infinity, minHeight: 52).foregroundStyle(destructive ? XJTheme.danger : XJTheme.primary)
                         .accessibilityIdentifier("mp.confirm")
                 }.font(.system(size: 16, weight: .medium)).overlay(alignment: .top) { XJTheme.line.frame(height: 1) }
             }.background(.white).clipShape(RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 40)

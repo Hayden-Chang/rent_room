@@ -8,7 +8,7 @@ struct BrandLaunchSurface: View {
 
             Image("brand-launch-icon")
                 .resizable()
-                .scaledToFit()
+                .scaledToFit().replayPublic()
                 .frame(width: 112, height: 112)
                 .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                 .contentShape(.accessibility, RoundedRectangle(cornerRadius: 26, style: .continuous))

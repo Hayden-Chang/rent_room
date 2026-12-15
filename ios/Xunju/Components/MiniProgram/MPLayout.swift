@@ -8,7 +8,7 @@ struct MPButtonStyle: ButtonStyle {
     var transferDisabled = false
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 14, weight: .medium))
+        configuration.label.replayPublic().font(.system(size: 14, weight: .medium))
             .frame(maxWidth: .infinity, minHeight: 44)
             .foregroundStyle(transferDisabled && !enabled ? Color(red: 108/255, green: 116/255, blue: 169/255) : kind == .primary ? .white : kind == .danger ? XJTheme.danger : kind == .soft ? XJTheme.primary : XJTheme.ink)
             .background(transferDisabled && !enabled ? Color(red: 228/255, green: 231/255, blue: 250/255) : kind == .primary ? XJTheme.primary : kind == .soft ? XJTheme.soft : kind == .danger ? XJTheme.dangerBackground : .white)
@@ -72,7 +72,7 @@ struct MPMenuRow: View {
 struct MPCheckbox: View {
     let selected: Bool
     var body: some View {
-        AppText(selected ? "✓" : "").font(.system(size: 15)).foregroundStyle(.white).frame(width: 22, height: 22)
+        AppText(selected ? "✓" : "").replayPublic().font(.system(size: 15)).foregroundStyle(.white).frame(width: 22, height: 22)
             .background(selected ? XJTheme.primary : .white)
             .clipShape(RoundedRectangle(cornerRadius: 6))
             .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? XJTheme.primary : XJTheme.line))
@@ -121,14 +121,14 @@ struct MPInputDialog: View {
         ZStack {
             XJTheme.ink.opacity(0.38).ignoresSafeArea()
             VStack(spacing: 0) {
-                AppText(title).font(.system(size: 17, weight: .semibold)).padding(.top, 24).padding(.bottom, 20)
+                AppText(title).replayPublic().font(.system(size: 17, weight: .semibold)).padding(.top, 24).padding(.bottom, 20)
                 TextField(AppCopy.text(placeholder), text: $text).font(.system(size: 14)).padding(12).background(XJTheme.background)
-                    .clipShape(RoundedRectangle(cornerRadius: 6)).padding(.horizontal, 24).accessibilityIdentifier("mp.prompt.text")
+                    .clipShape(RoundedRectangle(cornerRadius: 6)).padding(.horizontal, 24).accessibilityIdentifier("mp.prompt.text").replayPrivate()
                 if !error.isEmpty { AppText(error).font(.system(size: 12)).foregroundStyle(XJTheme.danger).padding(12) }
                 HStack(spacing: 0) {
-                    Button(AppCopy.text("取消"), action: cancel).foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity, minHeight: 52)
+                    Button(AppCopy.text("取消"), action: cancel).replayPublic().foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity, minHeight: 52)
                     XJTheme.line.frame(width: 1, height: 52)
-                    Button(AppCopy.text("保存"), action: save).foregroundStyle(XJTheme.primary).frame(maxWidth: .infinity, minHeight: 52).accessibilityIdentifier("mp.prompt.save")
+                    Button(AppCopy.text("保存"), action: save).replayPublic().foregroundStyle(XJTheme.primary).frame(maxWidth: .infinity, minHeight: 52).accessibilityIdentifier("mp.prompt.save")
                 }.font(.system(size: 16, weight: .medium)).overlay(alignment: .top) { XJTheme.line.frame(height: 1) }.padding(.top, 24)
             }.background(.white).clipShape(RoundedRectangle(cornerRadius: 12)).padding(.horizontal, 40)
         }.accessibilityElement(children: .contain)
@@ -165,6 +165,7 @@ struct MPBottomSheet<Content: View>: View {
 struct MPNoteSheet: View {
     let title: String
     var rawTitle = false
+    var privateTitle = true
     @Binding var text: String
     var readonly = false, error = ""
     let close: () -> Void, save: () -> Void
@@ -175,8 +176,8 @@ struct MPNoteSheet: View {
     var body: some View {
         MPBottomSheet(topPadding: 12, bottomPadding: bottomInset, close: close) {
             VStack(alignment: .leading, spacing: 12) {
-                Text(verbatim: rawTitle ? title : AppCopy.text(title)).font(.system(size: 17, weight: .semibold)).frame(minHeight: 25.5)
-                TextEditor(text: $text).font(.system(size: 14)).frame(height: 136).scrollContentBackground(.hidden)
+                Text(verbatim: rawTitle ? title : AppCopy.text(title)).replayPublic(when: !privateTitle).font(.system(size: 17, weight: .semibold)).frame(minHeight: 25.5)
+                TextEditor(text: $text).replayPrivate().font(.system(size: 14)).frame(height: 136).scrollContentBackground(.hidden)
                     .padding(12).background(XJTheme.background).clipShape(RoundedRectangle(cornerRadius: 8))
                     .disabled(readonly).accessibilityIdentifier("mp.note.text")
                     .onChange(of: text) { if text.count > 10000 { text = String(text.prefix(10000)) } }
