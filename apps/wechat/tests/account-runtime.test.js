@@ -249,3 +249,39 @@ it('wires payment device diagnostics and the cautious retry modal through the au
  expect(h.m.calls.find(c=>c.modal)?.modal).toMatchObject({title:'确认上一笔付款状态',confirmText:'重新购买',cancelText:'继续查询'});
  expect(h.m.calls.find(c=>c.data?.stage==='native_fail')?.data).toMatchObject({platform:'android',model:'Pixel fixture',system:'Android fixture',wechatVersion:'8.0.68',sdkVersion:'3.10.2',appVersion:'1.2.3',errCode:-5});
 });
+
+it('does not let a late cashier callback overwrite a renewal after logging back in',async()=>{
+ vi.useFakeTimers();
+ const h=harness(),payments=[];
+ h.m.wx.getDeviceInfo=()=>({platform:'ios'});
+ h.m.wx.getAppBaseInfo=()=>({version:'8.0.68'});
+ h.m.wx.canIUse=()=>true;
+ h.m.wx.requestVirtualPayment=o=>payments.push(o);
+ h.m.respond(o=>{
+  const data=h.m.defaultResponse(o).data;
+  if(o.url.endsWith('/catalog'))return {statusCode:200,data:{...data,available:true,iosAvailable:true,paymentDiagnostics:1,plans:[{id:'room_member_week',plan:'week',price:703,days:7}]}};
+  if(o.url.endsWith('/diagnostics'))return {statusCode:200,data:{receipt:o.data.eventId}};
+  if(o.url.endsWith('/orders')){
+   const orderId=o.data.requestId;
+   const signData=JSON.stringify({offerId:'1450681249',goodsPrice:703,buyQuantity:1,productId:o.data.productId,currencyType:'CNY',env:0,outTradeNo:orderId});
+   return {statusCode:200,data:{...data,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData,paySig:'fixture',signature:'fixture'}}};
+  }
+  if(o.url.includes('/orders/request/'))return {statusCode:200,data:{...data,status:'paid',credits:{...data.credits,freeRemaining:0,remaining:0,unlimited:true,membership:{plan:'week',expiresAt:Math.floor(Date.now()/1000)+604800}}}};
+  return {statusCode:200,data};
+ });
+ await h.app.auth.login();
+ const previous=h.app.service,first=previous.billing.purchase('week');
+ await vi.advanceTimersByTimeAsync(9000);
+ expect((await first).credits.unlimited).toBe(true);
+ h.app.auth.logout();await h.app.auth.login();
+ expect(h.app.service).not.toBe(previous);
+ const renewal=h.app.service.billing.purchase('week');
+ await vi.advanceTimersByTimeAsync(0);
+ const file=h.app.service.root+'/purchases.json',saved=h.m.disk.get(file);
+ expect(JSON.parse(saved).pending.requestId).toBe(JSON.parse(payments[1].signData).outTradeNo);
+ payments[0].fail({errCode:4,errMsg:'requestVirtualPayment:fail'});
+ await vi.advanceTimersByTimeAsync(0);
+ expect(h.m.disk.get(file)).toBe(saved);
+ payments[1].fail({errCode:-2});
+ await expect(renewal).rejects.toMatchObject({errCode:-2});
+});

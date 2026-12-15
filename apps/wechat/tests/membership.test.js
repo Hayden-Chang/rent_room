@@ -98,3 +98,54 @@ it('never sells the old ten-credit offer or an unknown plan',async()=>{
  await expect(billing.purchase('year')).rejects.toThrow('已更新');
  expect(api).toHaveBeenCalledTimes(1);
 });
+
+it('recovers a paid week before a delayed WeChat error and keeps late callbacks on the original order',async()=>{
+ vi.useFakeTimers();
+ try{
+  const started=Date.now(),orders=[],reports=[],native=[],checks=[];
+  const legacy={...free,freeRemaining:0,paidRemaining:8,remaining:8};
+  const confirmed={...member({plan:'week',expiresAt:Math.floor(started/1000)+604800}),paidRemaining:8};
+  const api=async(method,args)=>{
+   if(method==='requestVirtualPayment')return new Promise((resolve,reject)=>native.push({resolve,reject}));
+   if(args.url.endsWith('/diagnostics')){
+    reports.push([args.url.split('/').at(-2),args.data.stage]);
+    return {statusCode:200,data:{receipt:args.data.eventId}};
+   }
+   if(args.url.endsWith('/catalog'))return {statusCode:200,data:{plans:offers,available:true,iosAvailable:true,creditVersion:1,paymentDiagnostics:1}};
+   const paid=Date.now()-started>=28000;
+   const data={packs:1,credits:paid?confirmed:legacy};
+   if(args.url.endsWith('/orders')){
+    orders.push(args.data.requestId);
+    const orderId='order-'+orders.length;
+    const signData=JSON.stringify({offerId:'1450681249',currencyType:'CNY',goodsPrice:offers[0].price,buyQuantity:1,env:0,productId:offers[0].id,outTradeNo:orderId});
+    return {statusCode:200,data:{...data,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData,paySig:'signed',signature:'user'}}};
+   }
+   const id=args.url.split('/').at(-1);
+   checks.push(id);
+   return {statusCode:200,data:{...data,status:paid&&id===orders[0]?'paid':'unpaid'}};
+  };
+  const billing=createBilling(api,{url:'https://example.test',platform:()=>'ios',session:{account:'a'.repeat(64),token:'token',packs:1,credits:legacy}});
+  const first=billing.purchase('week');
+  await vi.advanceTimersByTimeAsync(27000);
+  expect(billing.snapshot()).toMatchObject({pending:true,busy:true,credits:legacy});
+  await expect(billing.purchase('week')).rejects.toThrow('正在处理');
+  await vi.advanceTimersByTimeAsync(11000);
+  expect(billing.snapshot()).toMatchObject({pending:false,busy:false,credits:confirmed});
+  await first;
+  expect(orders).toHaveLength(1);expect(native).toHaveLength(1);
+  expect(new Set(checks)).toEqual(new Set(orders));
+  await vi.advanceTimersByTimeAsync(83036);
+  expect(vi.getTimerCount()).toBe(0);
+  const renewal=billing.purchase('week');
+  await vi.advanceTimersByTimeAsync(0);
+  native[0].reject({errCode:4,errMsg:'requestVirtualPayment:fail'});
+  await vi.advanceTimersByTimeAsync(0);
+  expect(reports).toContainEqual([orders[0],'native_fail']);
+  expect(reports).not.toContainEqual([orders[1],'native_fail']);
+  expect(billing.snapshot()).toMatchObject({pending:true,busy:true,credits:confirmed});
+  native[1].reject({errCode:-2,errMsg:'cancel'});
+  await expect(renewal).rejects.toMatchObject({errCode:-2});
+  expect(billing.snapshot()).toMatchObject({pending:false,busy:false,credits:confirmed});
+  expect(vi.getTimerCount()).toBe(0);
+ }finally{vi.useRealTimers();}
+});

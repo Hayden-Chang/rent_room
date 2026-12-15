@@ -36,7 +36,8 @@ export function createPlatform(wx,{root=dataRoot(wx),session=null,onExpired=()=>
     readPolicy:()=>exists(policyPath)?fs.readFileSync(policyPath,'utf8'):null,
     writePolicy:text=>{try{fs.mkdirSync(policyRoot,true);}catch{}const tmp=policyPath+'.pending';fs.writeFileSync(tmp,text,'utf8');fs.renameSync(tmp,policyPath);},
     read:()=>exists(root+'/purchases.json')?fs.readFileSync(root+'/purchases.json','utf8'):null,
-    write:text=>{const tmp=root+'/purchases.pending.json';fs.writeFileSync(tmp,text,'utf8');fs.renameSync(tmp,root+'/purchases.json');},
+    // A late cashier callback from a previous login must not replace the new order.
+    write:text=>{if(!active)return;const tmp=root+'/purchases.pending.json';fs.writeFileSync(tmp,text,'utf8');fs.renameSync(tmp,root+'/purchases.json');},
     platform:()=>{const p=wx.getDeviceInfo?.().platform;return p==='ios'?'ios':p==='android'?'android':'unknown';},
     device:()=>{const d=wx.getDeviceInfo?.()||{},a=wx.getAppBaseInfo?.()||{};return {model:d.model,system:d.system,wechatVersion:a.version,sdkVersion:a.SDKVersion,appVersion:wx.getAccountInfoSync?.().miniProgram?.version};},
     confirmRetry:async()=>{
