@@ -23,6 +23,7 @@ final class SessionReplayTests: XCTestCase {
         XCTAssertEqual(config.host.absoluteString, "https://eu.i.posthog.com")
         XCTAssertTrue(config.sessionReplay)
         XCTAssertTrue(config.enableSwizzling)
+        XCTAssertEqual(config.sessionReplayConfig.captureMethod, .gpu)
         XCTAssertTrue(config.sessionReplayConfig.captureTouches)
         XCTAssertTrue(config.sessionReplayConfig.maskAllImages)
         XCTAssertTrue(config.sessionReplayConfig.maskAllTextInputs)
@@ -85,6 +86,7 @@ final class SessionReplayTests: XCTestCase {
     #if DEBUG
     func testReviewRequiresExplicitReplayRoute() {
         XCTAssertNil(ReviewSurface.parse(["--replay-example"]))
+        XCTAssertNil(ReviewSurface.parse(["--replay-checklist"]))
         XCTAssertNil(ReviewSurface.parse(["--replay-fixture"]))
         XCTAssertNil(ReviewSurface.parse(["--component-review", "replay"]))
         XCTAssertEqual(ReviewSurface.parse(["--component-review", "session-replay"]), .sessionReplay)

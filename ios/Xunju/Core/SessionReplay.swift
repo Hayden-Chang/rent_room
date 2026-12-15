@@ -34,6 +34,9 @@ struct ReplayProject: Decodable {
         replay.maskAllTextInputs = true
         replay.maskAllImages = true
         replay.maskAllSandboxedViews = true
+        // Inline redaction hides the typed glyphs and respects the tab bar above scrolled rows.
+        // The SDK falls back to the more conservative rectangular masks if Metal is unavailable.
+        replay.captureMethod = .gpu
         replay.captureTouches = true
         replay.captureNetworkTelemetry = false
         replay.captureLogs = false

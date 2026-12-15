@@ -44,6 +44,7 @@ private final class LocalReplayProbe {
     var image: UIImage?
     var touch: CGPoint?
     var preview = false
+    var requestedAfter: Int64 = 0
 
     @ObservationIgnored lazy var session = ReplaySession(defaults: UserDefaults(suiteName: "ReplayReview.\(UUID())")!) { [weak self] in
         guard let config = LocalReplayTransport.configuration() else { return nil }
@@ -57,11 +58,13 @@ private final class LocalReplayProbe {
                         if self?.image != nil { self?.touch = CGPoint(x: x, y: y) }
                     }
                 }
-                guard let frames = payload["wireframes"] as? [[String: Any]],
+                guard let timestamp = record["timestamp"] as? Int64,
+                      let frames = payload["wireframes"] as? [[String: Any]],
                       let encoded = frames.first?["base64"] as? String,
                       let body = encoded.split(separator: ",").last, let data = Data(base64Encoded: String(body)) else { continue }
                 Task { @MainActor [weak self] in
-                    if self?.image == nil { self?.image = UIImage(data: data) }
+                    guard let self, image == nil, timestamp >= requestedAfter else { return }
+                    image = UIImage(data: data)
                 }
             }
             return nil // Drop every event before queueing, including the actual masked snapshots.
@@ -73,14 +76,70 @@ private final class LocalReplayProbe {
 struct SessionReplayReviewHost: View {
     @State private var probe = LocalReplayProbe()
     @State private var selected = false
+    @State private var query = ""
+    @State private var tab = "清单"
+    @State private var coordinator = MPSwipeCoordinator()
     private let english = ProcessInfo.processInfo.arguments.contains("--replay-english")
     private let example = ProcessInfo.processInfo.arguments.contains("--replay-example")
 
     var body: some View {
-        settings(probe.session)
-            .modifier(ReplayLifecycle(session: probe.session))
-            .environment(\.regionalLanguage, english ? .english : .chinese)
-            .onAppear { AppLanguage.shared.value = english ? .english : .chinese }
+        Group {
+            if ProcessInfo.processInfo.arguments.contains("--replay-checklist"), probe.session.enabled {
+                checklist
+            } else {
+                settings(probe.session)
+            }
+        }
+        .modifier(ReplayLifecycle(session: probe.session))
+        .environment(\.regionalLanguage, english ? .english : .chinese)
+        .onAppear { AppLanguage.shared.value = english ? .english : .chinese }
+    }
+
+    // Use the real scroll container and tab bar. Some private rows extend below the viewport.
+    private var checklist: some View {
+        ZStack {
+            MPRetainedPage(active: tab == "清单") {
+                MPChecklistSurface(done: 1, total: 16, issues: 0, phase: .constant("全部"),
+                                   query: $query, filters: .constant([]), showFilters: .constant(false),
+                                   coordinator: coordinator, capture: {}) {
+                    VStack(spacing: 0) {
+                        ForEach(0..<16) { index in
+                            MPFieldRow(item: MPFieldItem(id: "sample\(index)", title: "楼层", kind: .number),
+                                       state: .constant(MPFieldState(text: "1234")),
+                                       coordinator: coordinator, note: {}, capture: {})
+                        }
+                    }
+                }
+            }
+            if tab == "总结" {
+                SummaryInput(decision: .constant(""), note: .constant("模拟备注")).padding()
+            }
+        }
+        .background(XJTheme.background)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            XJTabBar(selection: $tab, items: [("清单", "checklist"), ("影像", "media"), ("问题", "issues"), ("总结", "summary")])
+        }
+        .safeAreaInset(edge: .top) {
+            Button(probe.preview ? "查看回放" : "查看下一帧") {
+                probe.requestedAfter = Int64(Date().timeIntervalSince1970 * 1000)
+                probe.image = nil
+                probe.preview = true
+            }.accessibilityIdentifier("replay.checklist.next")
+        }
+        .toolbar {
+            ToolbarItem(placement: .keyboard) {
+                Button("完成") {
+                    UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                }.accessibilityIdentifier("replay.checklist.done")
+            }
+        }
+        .overlay {
+            if probe.preview, let image = probe.image {
+                Image(uiImage: image).resizable().ignoresSafeArea()
+                    .accessibilityIdentifier("replay.checklist.frame")
+                    .onTapGesture { probe.preview = false }
+            }
+        }
     }
 
     private func settings(_ session: ReplaySession) -> some View {

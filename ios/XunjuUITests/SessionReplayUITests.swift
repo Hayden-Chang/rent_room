@@ -251,6 +251,96 @@ final class SessionReplayUITests: XCTestCase {
         return (icon, title, note)
     }
 
+    // Measure the decoded PostHog frame in screen points, not the unmasked app underneath.
+    private func replayPixels(_ image: UIImage, in rect: CGRect) throws -> (black: Int, ink: Int, runs: Int, width: Int, height: Int) {
+        let w = Int(rect.width), h = Int(rect.height)
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        try pixels.withUnsafeMutableBytes { buffer in
+            let context = try XCTUnwrap(CGContext(data: buffer.baseAddress, width: w, height: h,
+                bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            let area = CGRect(x: rect.minX * image.scale, y: rect.minY * image.scale,
+                              width: rect.width * image.scale, height: rect.height * image.scale)
+            context.draw(try XCTUnwrap(image.cgImage?.cropping(to: area)), in: CGRect(x: 0, y: 0, width: w, height: h))
+        }
+        var black = 0, ink = 0
+        var columns = Set<Int>(), rows = Set<Int>()
+        for i in stride(from: 0, to: pixels.count, by: 4) {
+            let peak = max(pixels[i], pixels[i + 1], pixels[i + 2])
+            if peak < 45 { black += 1 }
+            if peak < 155 {
+                columns.insert(i / 4 % w)
+                rows.insert(i / 4 / w)
+            }
+            if peak > 65 && min(pixels[i], pixels[i + 1], pixels[i + 2]) < 205 { ink += 1 }
+        }
+        let runs = columns.filter { !columns.contains($0 - 1) }.count
+        return (black, ink, runs, (columns.max() ?? 0) - (columns.min() ?? 0) + 1, rows.count)
+    }
+
+    func testReplayKeepsSearchPromptAndSummaryIconButCoversQuery() throws {
+        let app = launch("--replay-checklist", "--replay-english")
+        // This fixture replaces the settings row once the local SDK starts.
+        let toggle = app.switches["settings.replay"]
+        toggle.coordinate(withNormalizedOffset: CGVector(dx: 1, dy: 0.5))
+            .withOffset(CGVector(dx: -25.5, dy: 0)).tap()
+        let field = app.textFields["mp.checklist.search"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        let summary = app.buttons["tab.总结"]
+        let prompt = CGRect(x: field.frame.minX, y: field.frame.midY - 9, width: 180, height: 18)
+        let icon = CGRect(x: summary.frame.midX - 12, y: summary.frame.minY + 3, width: 24, height: 24)
+        func snapshot(_ name: String) -> UIImage {
+            capture("original-" + name, app)
+            app.buttons["replay.checklist.next"].tap()
+            let frame = app.images["replay.checklist.frame"]
+            XCTAssertTrue(frame.waitForExistence(timeout: 10))
+            let shot = app.screenshot()
+            let attachment = XCTAttachment(screenshot: shot)
+            attachment.name = "sdk-" + name
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            frame.tap()
+            XCTAssertTrue(frame.waitForNonExistence(timeout: 3))
+            return shot.image
+        }
+        func checkIcon(_ image: UIImage) throws {
+            let pixels = try replayPixels(image, in: icon)
+            XCTAssertLessThan(pixels.black, 30, "Private rows must not mask the Summary icon")
+            XCTAssertGreaterThan(pixels.ink, 28, "Expected the document glyph")
+        }
+        func checkPrompt(_ image: UIImage) throws {
+            let pixels = try replayPixels(image, in: prompt)
+            XCTAssertLessThan(pixels.black, 60, "Empty search must not have a black bar")
+            XCTAssertGreaterThan(pixels.ink, 90, "Expected the built-in search placeholder")
+        }
+        XCTAssertEqual(field.placeholderValue, "Search checklist items, results, or notes")
+        let empty = snapshot("empty")
+        try checkPrompt(empty)
+        try checkIcon(empty)
+        field.tap()
+        field.typeText("8042")
+        XCTAssertEqual(field.value as? String, "8042")
+        app.buttons["replay.checklist.done"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        // The SDK draws four short asterisks in place of the taller, wider digits.
+        let digits = try replayPixels(app.screenshot().image, in: prompt)
+        XCTAssertGreaterThan(digits.height, 8)
+        XCTAssertGreaterThan(digits.width, 30)
+        let masked = try replayPixels(snapshot("query"), in: prompt)
+        XCTAssertEqual(masked.runs, 4)
+        XCTAssertTrue((18...28).contains(masked.width), "Mask only the query, leaving the field visible")
+        XCTAssertTrue((3...7).contains(masked.height), "Digits must not appear in the replay")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        app.buttons["replay.checklist.done"].tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
+        XCTAssertEqual(field.value as? String, field.placeholderValue)
+        try checkPrompt(snapshot("cleared"))
+        summary.tap()
+        XCTAssertTrue(app.textViews["summary.note"].waitForExistence(timeout: 4))
+        try checkIcon(snapshot("summary"))
+    }
+
     func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() throws {
         let app = launch("--replay-example")
         tapSwitch(app, expectOn: true)

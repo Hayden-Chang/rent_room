@@ -344,8 +344,22 @@ struct MPChecklistSurface<Content: View>: View {
                         }
                     }.frame(height: 44).padding(.vertical, 14).anchorPreference(key: CoachAnchors.self, value: .bounds) { [1:$0] }
                     HStack(spacing: 8) {
-                        TextField(AppCopy.text("搜索检查项、结果或备注"), text: $query, prompt: AppText("搜索检查项、结果或备注").foregroundStyle(Color(white: 0.5))).font(.system(size: 14)).padding(.horizontal, 12).frame(height: 44).background(.white).clipShape(RoundedRectangle(cornerRadius: 8))
-                            .overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line)).accessibilityIdentifier("mp.checklist.search").replayPrivate()
+                        let placeholder = AppCopy.text("搜索检查项、结果或备注")
+                        // Keep the real field masked, including paste and marked text. Only the
+                        // localized hint and artwork are public. Preserve the native VoiceOver hint.
+                        TextField(placeholder, text: $query, prompt: Text(verbatim: placeholder).foregroundStyle(.clear))
+                            .accessibilityIdentifier("mp.checklist.search")
+                            .overlay(alignment: .leading) {
+                                if query.isEmpty {
+                                    Text(verbatim: placeholder).lineLimit(1).foregroundStyle(Color(white: 0.5))
+                                        .replayPublic().allowsHitTesting(false).accessibilityHidden(true)
+                                }
+                            }
+                            .font(.system(size: 14)).padding(.horizontal, 12).frame(height: 44)
+                            .background {
+                                RoundedRectangle(cornerRadius: 8).fill(.white)
+                                    .strokeBorder(XJTheme.line).replayPublic().allowsHitTesting(false)
+                            }
                         Button { if !coordinator.consumeTap() { showFilters.toggle() } } label: {
                             HStack(spacing: 8) {
                                 AppText("筛选" + (filters.isEmpty ? "" : " \(filters.count)"))
