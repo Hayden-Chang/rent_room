@@ -53,7 +53,7 @@ final class SessionReplayUITests: XCTestCase {
         capture("replay-03-stopped", app)
     }
 
-    func testEnglishStopsOnBackgroundWithoutResuming() {
+    func testEnglishResumesAfterBackground() {
         let app = launch("--replay-english")
         let toggle = app.switches["settings.replay"]
         XCTAssertEqual(toggle.label, "Share usage data")
@@ -64,7 +64,7 @@ final class SessionReplayUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.activate()
         XCTAssertTrue(toggle.waitForExistence(timeout: 5))
-        XCTAssertEqual(toggle.value as? String, "0")
+        XCTAssertEqual(toggle.value as? String, "1")
         assertNoPromptOrBadge(app)
         capture("replay-06-english-return", app)
     }
@@ -158,6 +158,12 @@ final class SessionReplayUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 10))
         assertNoPromptOrBadge(app)
+        checkSettings(app, enabled: true)
+        tapSwitch(app, expectOn: false)
+        app.terminate()
+        app.launch()
+        XCTAssertTrue(app.buttons["home.add"].waitForExistence(timeout: 10))
+        assertNoPromptOrBadge(app)
         checkSettings(app, enabled: false)
     }
 
@@ -186,7 +192,7 @@ final class SessionReplayUITests: XCTestCase {
         XCTAssertTrue(app.wait(for: .runningBackground, timeout: 5))
         app.activate()
         XCTAssertTrue(app.switches["settings.replay"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.switches["settings.replay"].value as? String, "0")
+        XCTAssertEqual(app.switches["settings.replay"].value as? String, "1")
         assertNoPromptOrBadge(app)
     }
 

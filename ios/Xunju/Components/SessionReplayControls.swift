@@ -9,8 +9,8 @@ struct SessionReplaySettingsRow: View {
         let english = language == .english
         let title = english ? "Share usage data" : "分享使用数据"
         let hint = english
-            ? "Share masked screenshots, taps and an anonymous ID with PostHog for session replay. Sharing stops in the background."
-            : "向 PostHog 分享脱敏截图、触摸位置和匿名标识，用于回放本次操作。切到后台即停止。"
+            ? "Share masked screenshots, taps and an anonymous ID with PostHog for session replay. Sharing resumes when you return until you turn it off."
+            : "向 PostHog 分享脱敏截图、触摸位置和匿名标识，用于会话回放。返回前台自动恢复，可随时关闭。"
         Toggle(title, isOn: Binding(
             get: { session.enabled },
             set: { value in
@@ -42,7 +42,7 @@ struct ReplayLaunchPrompt: ViewModifier {
             Button(english ? "Allow" : "允许") { session.consent(isForeground: phase == .active) }
         } message: {
             Text(english
-                 ? "We send screenshots with text and images masked, touch locations and an anonymous ID to PostHog to replay this session and improve the app. Sharing stops when you leave the app."
+                 ? "We send screenshots with text and images masked, touch locations and an anonymous ID to PostHog for session replay. Sharing resumes each time you open the app until you turn it off in Settings."
                  : "共享其他非个人数据以改进应用。随时在“设置”中将其关闭。")
         }
     }
@@ -54,8 +54,9 @@ struct ReplayLifecycle: ViewModifier {
 
     func body(content: Content) -> some View {
         // A full-screen form can hide the current view without leaving the app.
-        content.onChange(of: phase) { _, phase in
-            if phase == .background { session.stop() }
+        content.onChange(of: phase, initial: true) { _, phase in
+            if phase == .background { session.pause() }
+            if phase == .active { session.resumeIfAllowed() }
         }
     }
 }

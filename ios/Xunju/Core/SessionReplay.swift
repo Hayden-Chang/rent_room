@@ -39,10 +39,12 @@ struct ReplayProject: Decodable {
     }
 }
 
-/// Consent lasts for one foreground visit. No SDK or on-disk consent on launch.
+/// Remember the choice across visits, but only run the SDK in the foreground.
 @MainActor @Observable
 final class ReplaySession {
-    private static let promptKey = "usage-sharing.launch-prompt-shown"
+    // The old prompt flag cannot distinguish an approval from a refusal.
+    private static let promptKey = "usage-sharing.persistent-prompt-shown"
+    private static let consentKey = "usage-sharing.enabled"
     private let defaults: UserDefaults
     private let makeConfiguration: () -> PostHogConfig?
     @ObservationIgnored private(set) lazy var isAvailable = makeConfiguration() != nil
@@ -59,7 +61,6 @@ final class ReplaySession {
     var enabled: Bool { sdk != nil }
     var recording: Bool { sdk?.isSessionReplayActive() == true }
 
-    // Remember only that the prompt was shown. Never restore consent on launch.
     func offerSharingOnLaunch(canPresent: Bool) {
         guard canPresent, !enabled, !defaults.bool(forKey: Self.promptKey), isAvailable else { return }
         defaults.set(true, forKey: Self.promptKey)
@@ -69,12 +70,27 @@ final class ReplaySession {
     func consent(isForeground: Bool) {
         guard isForeground, sdk == nil, let config = makeConfiguration() else { return }
         defaults.set(true, forKey: Self.promptKey)
+        defaults.set(true, forKey: Self.consentKey)
+        start(config)
+    }
+
+    func resumeIfAllowed() {
+        guard sdk == nil, defaults.bool(forKey: Self.consentKey), let config = makeConfiguration() else { return }
+        start(config)
+    }
+
+    private func start(_ config: PostHogConfig) {
         let instance = PostHogSDK.with(config)
         sdk = instance
         instance.capture("session_replay_enabled")
     }
 
     func stop() {
+        defaults.set(false, forKey: Self.consentKey)
+        pause()
+    }
+
+    func pause() {
         showsLaunchPrompt = false
         sdk?.stopSessionRecording()
         sdk?.close()

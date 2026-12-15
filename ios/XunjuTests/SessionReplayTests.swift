@@ -57,6 +57,7 @@ final class SessionReplayTests: XCTestCase {
         let suite = "ReplayTests.\(UUID())"
         let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "usage-sharing.launch-prompt-shown") // Old builds never saved consent.
         let unconfigured = ReplaySession(defaults: defaults) { nil }
         XCTAssertFalse(unconfigured.isAvailable)
         unconfigured.offerSharingOnLaunch(canPresent: true)
