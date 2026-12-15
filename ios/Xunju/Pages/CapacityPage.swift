@@ -13,6 +13,9 @@ struct CapacityPage: View {
                 prices: workspace.billing.products.mapValues(\.displayPrice),
                 activity: workspace.billing.activity, error: AppCopy.text(workspace.billing.error),
                 fromCreation: continued != nil && workspace.store.state["xiaoda"]["intent"]["kind"].string == "create",
+                hasCreditPack: workspace.store.capacity.packs > 0,
+                expiredCredits: workspace.store.capacity.remaining,
+                subscriptionAlongsideLifetime: (workspace.purchaseBalance?.subscriptionEnd ?? .distantPast) > Date(),
                 purchase: { plan in Task { await workspace.billing.purchase(plan) } },
                 restore: { Task { await workspace.billing.restore() } }, manage: { managing = true })
                 .padding(20).frame(maxWidth: .infinity)

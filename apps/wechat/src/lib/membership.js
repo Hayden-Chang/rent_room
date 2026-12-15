@@ -19,7 +19,7 @@ export function pricedPlans(catalog){
 export function membershipInfo(credits){
   const member=credits?.membership;
   if(!member)return {unlimited:false,membership:null};
-  if(member.plan==='expired'||member.expiresAt*1000<=Date.now())return {unlimited:false,membership:{plan:'expired'}};
+  if(member.plan==='expired'||member.expiresAt*1000<=Date.now())return {unlimited:false,membership:{plan:'expired'},...(credits.paidRemaining!==undefined?{remaining:credits.paidRemaining}:{})};
   return {unlimited:credits.unlimited===true,membership:member};
 }
 

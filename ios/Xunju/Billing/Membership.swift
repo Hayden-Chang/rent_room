@@ -14,6 +14,14 @@ enum MembershipPlan: String, CaseIterable, Codable, Sendable {
 enum MembershipStatus: Equatable, Codable, Sendable {
     case free(Int), expired, active(MembershipPlan, Date), lifetime(legacy: Bool)
 
+    func canPurchase(_ plan: MembershipPlan) -> Bool {
+        switch current() {
+        case .lifetime: false
+        case .active(let subscribed, _): subscribed != plan
+        case .free, .expired: true
+        }
+    }
+
     var unlimited: Bool {
         switch self {
         case .active, .lifetime: true

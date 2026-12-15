@@ -149,17 +149,65 @@ import XCTest
                                 environment: "Sandbox", appTransactionID: storefront.purchaseIdentity.appTransactionID)
         }
         await workspace.billing.refreshMembership()
-        XCTAssertEqual(workspace.membershipStatus, .lifetime(legacy: true))
-        for number in 1...23 { _ = try workspace.store.add("老用户房源\(number)") }
-        await workspace.billing.load(); await workspace.billing.purchase()
-        XCTAssertEqual(storefront.purchases, 0)
+        XCTAssertEqual(workspace.membershipStatus, .free(22))
+        for number in 1...3 { _ = try workspace.store.add("老用户房源\(number)") }
         await workspace.billing.restore(); await workspace.billing.restore()
+        XCTAssertEqual(workspace.membershipStatus, .free(19))
         XCTAssertEqual(workspace.store.capacity.limit, 22); XCTAssertEqual(storefront.finished, ["10001", "10002"])
+        let reopened = try AppWorkspace(root: workspace.scopes.root, keychain: keychain, storefront: storefront)
+        XCTAssertEqual(reopened.membershipStatus, .free(19))
         let root = FileManager.default.temporaryDirectory.appending(path: "ReinstallTests/\(UUID())")
         defer { try? FileManager.default.removeItem(at: root) }
         let installed = try AppWorkspace(root: root, keychain: keychain, storefront: storefront)
         await installed.billing.restore()
-        XCTAssertEqual(installed.membershipStatus, .lifetime(legacy: true)); XCTAssertNil(installed.session)
+        XCTAssertEqual(installed.membershipStatus, .free(22)); XCTAssertNil(installed.session)
+    }
+    func testOldPackIsFrozenWhileActiveAndOnlyItsPaidBalanceSurvivesExpiry() async throws {
+        for (used, remaining) in [(0, 10), (1, 10), (5, 7), (12, 0)] {
+            let (workspace, storefront, keychain) = try fixture()
+            let pack = CapacityTransaction(id: "10001", productID: PurchaseLedger.productID, accountToken: nil,
+                environment: "Sandbox", appTransactionID: storefront.purchaseIdentity.appTransactionID)
+            storefront.outstanding = [pack]
+            await workspace.billing.load()
+            XCTAssertEqual(workspace.membershipStatus, .free(12))
+            for i in 0..<used { _ = try workspace.store.add("旧记录\(i)") }
+            var sub = storefront.purchaseRecord(.week, id: "10002")
+            storefront.result = .verified(sub)
+            await workspace.billing.purchase(.week)
+            XCTAssertTrue(workspace.membershipStatus.unlimited)
+            for i in 0..<14 { _ = try workspace.store.add("会员房源\(i)") }
+            sub.purchaseDate = Date().addingTimeInterval(-604810)
+            sub.expirationDate = Date().addingTimeInterval(-10)
+            sub.signedDate = Date()
+            storefront.outstanding = [pack, sub]
+            await workspace.billing.restore()
+            XCTAssertEqual(workspace.membershipStatus, .expired)
+            XCTAssertEqual(workspace.store.capacity.remaining, remaining)
+            XCTAssertEqual(workspace.canCreateHouse, remaining > 0)
+            if remaining > 0 { _ = try workspace.store.add("到期后新增") }
+            let reopened = try AppWorkspace(root: workspace.scopes.root, keychain: keychain, storefront: storefront)
+            XCTAssertEqual(reopened.store.capacity.remaining, max(0, remaining - 1))
+            await reopened.billing.restore()
+            XCTAssertEqual(reopened.store.capacity.remaining, max(0, remaining - 1))
+        }
+    }
+    func testActiveMemberCanSwitchOrBuyOutWithoutDuplicatingCurrentOrLifetime() async throws {
+        let (workspace, storefront, _) = try fixture()
+        storefront.outstanding = [storefront.purchaseRecord(.week)]
+        await workspace.billing.load()
+        await workspace.billing.purchase(.week)
+        XCTAssertEqual(storefront.purchases, 0)
+        let year = storefront.purchaseRecord(.year, id: "10002")
+        storefront.result = .verified(year)
+        await workspace.billing.purchase(.year)
+        XCTAssertEqual(workspace.membershipStatus, .active(.year, try XCTUnwrap(year.expirationDate)))
+        storefront.result = .verified(storefront.purchaseRecord(.lifetime, id: "10003"))
+        await workspace.billing.purchase(.lifetime)
+        await workspace.billing.restore()
+        XCTAssertEqual(workspace.membershipStatus, .lifetime(legacy: false))
+        XCTAssertEqual(workspace.purchaseBalance?.subscriptionEnd, year.expirationDate)
+        for plan in MembershipPlan.allCases { await workspace.billing.purchase(plan) }
+        XCTAssertEqual(storefront.purchases, 2)
     }
     func testCacheFailureDoesNotFinishAndRecoversAfterProcessRelaunch() async throws {
         let (workspace, storefront, keychain) = try fixture()

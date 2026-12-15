@@ -213,3 +213,20 @@ it('keeps diagnostics across restart after upload failure and sends only safe fi
 it('does not report diagnostics to a backend that has not advertised support',async()=>{
  const f=fixture();await f.billing.purchase();expect(f.calls.some(c=>c.args?.url?.endsWith('/diagnostics'))).toBe(false);
 });
+
+it('keeps an unconfirmed order recoverable if the cashier never calls back',async()=>{
+ vi.useFakeTimers();
+ try{
+  const f=fixture(),original=f.api.getMockImplementation();f.state('unpaid');
+  f.api.mockImplementation((name,args)=>name==='requestVirtualPayment'?new Promise(()=>{}):original(name,args));
+  const checkout=f.billing.purchase().catch(error=>error);
+  await vi.advanceTimersByTimeAsync(160000);
+  expect(f.billing.snapshot()).toMatchObject({pending:true,busy:false,packs:0});
+  expect((await checkout).message).toContain('确认');
+  await expect(f.billing.purchase()).rejects.toThrow('上一笔');
+  expect(f.calls.filter(c=>c.args.url?.endsWith('/orders'))).toHaveLength(1);
+  f.state('paid');await f.billing.refresh();
+  expect(f.billing.snapshot()).toMatchObject({pending:false,packs:1});
+  expect(vi.getTimerCount()).toBe(0);
+ }finally{vi.useRealTimers();}
+});

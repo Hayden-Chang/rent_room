@@ -25,11 +25,11 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
     })().catch(()=>{}).finally(()=>{diagnosticsTask=null;});
     return diagnosticsTask;
   }
-  function report(stage,error={},durationMs=0){
-    if(!diagnosticsEnabled||!cached.pending)return;
+  function report(stage,error={},durationMs=0,requestId=cached.pending?.requestId){
+    if(!diagnosticsEnabled||!requestId)return;
     try{
       const event={...paymentDiagnostic(stage,error,{...device(),platform:platform()},durationMs),eventId:'pd'+Date.now().toString(36)+Math.random().toString(36).slice(2,14)};
-      cached.paymentEvents.push({requestId:cached.pending.requestId,event});cached.paymentEvents=cached.paymentEvents.slice(-10);persist();
+      cached.paymentEvents.push({requestId,event});cached.paymentEvents=cached.paymentEvents.slice(-10);persist();
       void flushDiagnostics();
     }catch{} // Diagnostics must never prevent checkout or overwrite its result.
   }
@@ -96,6 +96,30 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
       if(session){accept(await request('/entitlements'));await orderState();}return snapshot();})().finally(()=>{refreshTask=null;});
     return refreshTask;
   }
+  async function waitForPayment(p){
+    const requestId=cached.pending.requestId,started=Date.now();
+    report('native_start');
+    const native=(async()=>{
+      let failure;
+      try{await api('requestVirtualPayment',{mode:p.mode,signData:p.signData,paySig:p.paySig,signature:p.signature});}catch(error){failure=error;}
+      // The cashier can finish after this order is paid and a renewal has started.
+      report(failure?'native_fail':'native_success',failure||{},Date.now()-started,requestId);
+      return {failure};
+    })();
+    // WeChat can keep the cashier open long after the server confirms delivery.
+    // Serialize checks so a late unpaid reply cannot overwrite a confirmed order.
+    for(const delay of [8000,10000,12000,15000,20000,25000,30000]){
+      let timer;
+      const callback=await Promise.race([native,new Promise(resolve=>{timer=setTimeout(resolve,delay);})]);
+      clearTimeout(timer);
+      if(callback)return callback;
+      const result=await orderState().catch(()=>null);
+      if(result?.status==='paid')return {paid:true};
+      if(result?.status==='refunded')throw Error('该订单已退款，会员未开通');
+      if(!cached.pending)throw Error('订单无法确认，请刷新会员状态');
+    }
+    throw Error('支付结果正在确认，请点击刷新会员状态，避免重复付款');
+  }
   async function purchase(plan='year',shownPrice=offers.find(item=>item.plan===plan)?.price??undefined){
     if(busy)throw Error('正在处理购买，请稍候');
     if(!plans.some(item=>item.plan===plan))throw Error('请选择有效的会员方案');
@@ -126,7 +150,7 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
           report('retry_confirmed');cached.pending=null;persist();
         }
       }
-      if(membershipInfo(credits).unlimited)throw Error('会员已开通，请刷新会员状态');
+      if(membershipInfo(credits).membership?.plan==='lifetime')throw Error('已永久买断，请勿重复购买');
       cached.pending={requestId:'cp'+Date.now().toString(36)+Math.random().toString(36).slice(2,14)};persist();
       let order;
       try{
@@ -149,9 +173,8 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
         await catalog().catch(()=>{});
         throw Error('支付金额或商品不一致，已取消本次购买，请确认新价格');
       }
-      let failure;const started=Date.now();report('native_start');
-      try{await api('requestVirtualPayment',{mode:p.mode,signData:p.signData,paySig:p.paySig,signature:p.signature});}catch(error){failure=error;}
-      report(failure?'native_fail':'native_success',failure||{},Date.now()-started);
+      const {paid,failure}=await waitForPayment(p);
+      if(paid)return snapshot();
       if(failure&&paymentCancelled(failure)){cached.pending=null;persist();throw failure;}
       if(failure&&paymentFailed(failure)){cached.pending.retryable=true;persist();}
       // A client success (or timeout) never grants capacity. Reconcile on server.

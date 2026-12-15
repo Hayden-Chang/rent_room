@@ -105,9 +105,9 @@ import XCTest
             let app = launch(UUID().uuidString, mode: mode)
             idle(app)
             if mode == "legacy" {
-                waitUnlimited(app)
-                XCTAssertTrue(app.staticTexts["永久会员"].exists)
-                XCTAssertFalse(app.buttons["membership.purchase"].exists)
+                waitCredits(12, app)
+                XCTAssertTrue(app.staticTexts["剩余房源点数"].exists)
+                XCTAssertTrue(app.buttons["membership.purchase"].isEnabled)
             } else {
                 waitCredits(mode == "expired" ? 0 : 2, app)
                 XCTAssertTrue(app.buttons["membership.purchase"].isEnabled)
@@ -118,15 +118,30 @@ import XCTest
             let entry = app.buttons["local-settings.capacity"]
             XCTAssertTrue(entry.waitForExistence(timeout: 5))
             XCTAssertTrue(entry.label.contains("房源会员"))
-            XCTAssertTrue(entry.label.contains(mode == "legacy" ? "无限点数" : mode == "expired" ? "0 点" : "2 点"))
+            XCTAssertTrue(entry.label.contains(mode == "legacy" ? "12 点" : mode == "expired" ? "0 点" : "2 点"))
             capture("settings-" + mode, app)
+            if mode == "legacy" {
+                entry.tap(); idle(app)
+                app.buttons["membership.week"].tap()
+                app.buttons["membership.purchase"].tap()
+                waitUnlimited(app); idle(app)
+                XCTAssertEqual(app.buttons["membership.purchase"].label, "管理当前订阅")
+                app.buttons["membership.year"].tap()
+                XCTAssertEqual(app.buttons["membership.purchase"].label, "切换为年会员 · ¥24/年")
+                capture("membership-active-renewal", app)
+                app.buttons["membership.lifetime"].tap()
+                app.buttons["membership.purchase"].tap()
+                XCTAssertTrue(app.staticTexts["永久会员"].waitForExistence(timeout: 5))
+                XCTAssertFalse(app.buttons["membership.purchase"].exists)
+                capture("membership-buyout", app)
+            }
             app.terminate()
         }
     }
     func testRefundAndUnavailableProductPreserveOverCapacityHouses() {
         let id = UUID().uuidString, app = launch(id, mode: "refund")
         idle(app); waitUnlimited(app)
-        XCTAssertFalse(app.buttons["membership.purchase"].exists)
+        XCTAssertEqual(app.buttons["membership.purchase"].label, "管理当前订阅")
         XCTAssertFalse(app.staticTexts["membership.error"].exists)
         app.buttons["membership.restore"].tap(); idle(app); waitCredits(0, app)
         capture("98-capacity-refund-retains-houses", app)

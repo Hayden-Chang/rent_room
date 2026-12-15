@@ -112,6 +112,9 @@ final class AppWorkspace {
     func expireMembershipIfNeeded() {
         if case .active(_, let end) = purchaseBalance?.membership, end <= Date() {
             purchaseBalance?.membership = .expired
+            if let balance = purchaseBalance {
+                perform { try store.call("restoreMembership", ["value": balance.membershipContext]) }
+            }
         }
     }
 

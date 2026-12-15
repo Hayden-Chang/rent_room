@@ -20,6 +20,24 @@ it.each([[0,2,1,1],[1,2,5,7],[0,2,5,0]])('silently migrates remaining legacy cre
  const reopened=createStore(io,options);expect(reopened.capacity().remaining).toBe(remaining);
  reopened.remove(state.houses[0].id);expect(createStore(io,options).capacity().remaining).toBe(remaining);
 });
+it.each([[0,10],[1,10],[5,7],[12,0]])('preserves the paid part of a pack across membership after %i creations',(used,paid)=>{
+ let member=null;
+ const io=disk(),options={getPacks:()=>1,getFreeLimit:()=>2,getMembership:()=>member};
+ const store=createStore(io,options);
+ for(let i=0;i<used;i++)store.add('之前'+i);
+ expect(store.capacity().remaining).toBe(12-used);
+ member={expiresAt:Date.now()+60000};
+ for(let i=0;i<14;i++)store.add('会员期间'+i);
+ expect(store.capacity().unlimited).toBe(true);
+ member={expiresAt:Date.now()};
+ expect(store.capacity().remaining).toBe(paid);
+ expect(()=>store.checkCapacity(paid+1)).toThrow('点数不足');
+ for(let i=0;i<paid;i++)store.add('到期后'+i);
+ const reopened=createStore(io,options);
+ expect(reopened.capacity().remaining).toBe(0);
+ expect(()=>reopened.add('不可透支')).toThrow('点数不足');
+ expect(reopened.get().houses).toHaveLength(used+14+paid);
+});
 it('retires unused points at the expiry boundary during a creation without changing existing houses',()=>{
  const clock=vi.spyOn(Date,'now').mockReturnValue(999999);
  try{

@@ -28,21 +28,22 @@ export function bindCredits(state,account) {
     c.paidSpent[account]=spent;delete c.paidSpent.local;c.boundAccount=account;
   }
 }
-export function creditsInfo(state,packs,freeLimit,account='local') {
+export function creditsInfo(state,packs,freeLimit,account='local',paidOnly=false) {
   const info=capacityInfo(state.houses,packs,freeLimit),c=validateCredits(state.propertyCredits);
-  const spent=c.freeSpent+(c.paidSpent[account]||0);
+  const paidSpent=c.paidSpent[account]||0,spent=c.freeSpent+paidSpent;
   if(!count(spent))throw Error('房源点数记录无效');
-  return {...info,spent,remaining:Math.max(0,info.limit-spent)};
+  const remaining=paidOnly?info.limit-freeLimit-paidSpent:info.limit-spent;
+  return {...info,spent,remaining:Math.max(0,remaining)};
 }
-export function assertCredits(state,packs,freeLimit,account='local',additional=1) {
+export function assertCredits(state,packs,freeLimit,account='local',additional=1,paidOnly=false) {
   if(!count(additional))throw Error('新增房源数量无效');
-  const info=creditsInfo(state,packs,freeLimit,account);
+  const info=creditsInfo(state,packs,freeLimit,account,paidOnly);
   if(additional>info.remaining){const error=Error('房源点数不足，请先开通会员');error.code='HOUSE_CAPACITY';error.additional=additional;throw error;}
   return info;
 }
-export function spendCredit(state,packs,freeLimit,account='local') {
-  assertCredits(state,packs,freeLimit,account);
+export function spendCredit(state,packs,freeLimit,account='local',paidOnly=false) {
+  assertCredits(state,packs,freeLimit,account,1,paidOnly);
   const c=state.propertyCredits;
-  if(c.freeSpent<freeLimit)c.freeSpent++;
+  if(!paidOnly&&c.freeSpent<freeLimit)c.freeSpent++;
   else c.paidSpent[account]=(c.paidSpent[account]||0)+1;
 }
