@@ -8,13 +8,17 @@ struct MembershipReviewHost: View {
     @State private var available = true
     @State private var fromCreation = false
     @State private var event = ""
+    @State private var hasPack = false
+    @State private var expiredCredits = 0
+    @State private var subscriptionAlongsideLifetime = false
     private var english: Bool { AppLanguage.shared.value == .english }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 MembershipSurface(status: status, prices: available ? prices : [:], activity: activity,
-                                  error: error, fromCreation: fromCreation, purchase: { plan in
+                                  error: error, fromCreation: fromCreation, hasCreditPack: hasPack,
+                                  expiredCredits: expiredCredits, subscriptionAlongsideLifetime: subscriptionAlongsideLifetime, purchase: { plan in
                     event = plan.rawValue
                     activity = .purchasing
                 }, restore: {
@@ -35,7 +39,9 @@ struct MembershipReviewHost: View {
                         Button("已到期") { reset(); status = .expired }
                         Button("订阅中") { reset(); status = .active(.year, Date(timeIntervalSince1970: 1830297600)) }
                         Button("已买断") { reset(); status = .lifetime(legacy: false) }
-                        Button("老用户") { reset(); status = .lifetime(legacy: true) }
+                        Button("老用户") { reset(); hasPack = true; status = .free(8) }
+                        Button("到期有余额") { reset(); expiredCredits = 6; status = .expired }
+                        Button("买断有订阅") { reset(); subscriptionAlongsideLifetime = true; status = .lifetime(legacy: false) }
                         Button("待确认") { reset(); activity = .pending }
                         Button("不可用") { reset(); available = false }
                         Button("恢复失败") { reset(); error = "购买记录暂时无法确认，请稍后重试" }
@@ -52,6 +58,7 @@ struct MembershipReviewHost: View {
 
     private func reset() {
         AppLanguage.shared.value = .chinese
+        hasPack = false; expiredCredits = 0; subscriptionAlongsideLifetime = false
         available = true; fromCreation = false; status = .free(2); activity = .idle; error = ""; event = ""
     }
 }
