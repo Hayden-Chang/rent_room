@@ -146,12 +146,12 @@ struct XJTabBar: View {
             ForEach(items, id: \.0) { name, icon in
                 Button { selection = name } label: {
                     VStack(spacing: items.count == 4 ? 1 : 3) {
-                        // Reattach the replay marker to the replacement artwork on selection.
                         XJIcon(name: icon + (selection == name ? "-selected" : "-default"))
-                            .id(selection == name)
                         AppText(name + (items.count == 4 && name == "影像" ? " \(mediaCount)" : items.count == 4 && name == "问题" ? " \(issueCount)" : "")).replayPublic().font(.system(size: items.count == 4 ? 13 : 10, weight: items.count == 4 ? .medium : .regular))
                     }.frame(maxWidth: .infinity, minHeight: items.count == 4 ? 48 : 50).contentShape(Rectangle())
                         .foregroundStyle(selection == name ? XJTheme.primary : Color(red: 141 / 255, green: 149 / 255, blue: 163 / 255))
+                        // Refresh the icon and title together when SwiftUI replaces the selected artwork.
+                        .id(selection == name)
                 }.buttonStyle(MPStaticButtonStyle()).accessibilityIdentifier("tab.\(name)")
                     .accessibilityAddTraits(selection == name ? .isSelected : [])
             }

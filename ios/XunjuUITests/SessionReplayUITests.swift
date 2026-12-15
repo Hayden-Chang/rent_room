@@ -289,6 +289,7 @@ final class SessionReplayUITests: XCTestCase {
         let summary = app.buttons["tab.总结"]
         let prompt = CGRect(x: field.frame.minX, y: field.frame.midY - 9, width: 180, height: 18)
         let icon = CGRect(x: summary.frame.midX - 12, y: summary.frame.minY + 3, width: 24, height: 24)
+        let title = CGRect(x: summary.frame.midX - 34, y: icon.maxY + 1, width: 68, height: 16)
         func snapshot(_ name: String) -> UIImage {
             capture("original-" + name, app)
             app.buttons["replay.checklist.next"].tap()
@@ -303,10 +304,13 @@ final class SessionReplayUITests: XCTestCase {
             XCTAssertTrue(frame.waitForNonExistence(timeout: 3))
             return shot.image
         }
-        func checkIcon(_ image: UIImage) throws {
+        func checkSummaryTab(_ image: UIImage) throws {
             let pixels = try replayPixels(image, in: icon)
             XCTAssertLessThan(pixels.black, 30, "Private rows must not mask the Summary icon")
             XCTAssertGreaterThan(pixels.ink, 28, "Expected the document glyph")
+            let label = try replayPixels(image, in: title)
+            XCTAssertLessThan(label.black, 30, "The tab title must not be masked")
+            XCTAssertGreaterThan(label.ink, 75, "Keep the Summary title with its icon")
         }
         func checkPrompt(_ image: UIImage) throws {
             let pixels = try replayPixels(image, in: prompt)
@@ -316,7 +320,7 @@ final class SessionReplayUITests: XCTestCase {
         XCTAssertEqual(field.placeholderValue, "Search checklist items, results, or notes")
         let empty = snapshot("empty")
         try checkPrompt(empty)
-        try checkIcon(empty)
+        try checkSummaryTab(empty)
         field.tap()
         field.typeText("8042")
         XCTAssertEqual(field.value as? String, "8042")
@@ -326,7 +330,9 @@ final class SessionReplayUITests: XCTestCase {
         let digits = try replayPixels(app.screenshot().image, in: prompt)
         XCTAssertGreaterThan(digits.height, 8)
         XCTAssertGreaterThan(digits.width, 30)
-        let masked = try replayPixels(snapshot("query"), in: prompt)
+        let result = snapshot("query")
+        try checkSummaryTab(result)
+        let masked = try replayPixels(result, in: prompt)
         XCTAssertEqual(masked.runs, 4)
         XCTAssertTrue((18...28).contains(masked.width), "Mask only the query, leaving the field visible")
         XCTAssertTrue((3...7).contains(masked.height), "Digits must not appear in the replay")
@@ -335,10 +341,12 @@ final class SessionReplayUITests: XCTestCase {
         app.buttons["replay.checklist.done"].tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 4))
         XCTAssertEqual(field.value as? String, field.placeholderValue)
-        try checkPrompt(snapshot("cleared"))
+        let cleared = snapshot("cleared")
+        try checkPrompt(cleared)
+        try checkSummaryTab(cleared)
         summary.tap()
         XCTAssertTrue(app.textViews["summary.note"].waitForExistence(timeout: 4))
-        try checkIcon(snapshot("summary"))
+        try checkSummaryTab(snapshot("summary"))
     }
 
     func testLocalSDKEmitsFrameAndTouchWithSyntheticHouse() throws {
