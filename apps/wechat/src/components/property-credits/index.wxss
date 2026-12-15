@@ -7,7 +7,6 @@
 .balance-unit{font-size:17px}
 .rules,.detail{color:#667187}
 .period{font-size:14px}
-.renewal-note{display:inline-block;white-space:nowrap}
 .title{margin:20px 0 12px;font-weight:600;font-size:17px}
 .member-button{box-sizing:border-box;font-size:17px;font-weight:600;line-height:1.45;padding:14px 12px;border:0;border-radius:15px}
 .member-button::after{border:0}
