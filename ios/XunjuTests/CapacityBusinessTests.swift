@@ -191,6 +191,53 @@ import XCTest
             XCTAssertEqual(reopened.store.capacity.remaining, max(0, remaining - 1))
         }
     }
+    func testDeferredPlanSwitchKeepsCurrentEntitlementUntilVerifiedRenewal() async throws {
+        for (old, next) in [(MembershipPlan.week, MembershipPlan.year), (.year, .week)] {
+            let (workspace, storefront, _) = try fixture()
+            let current = storefront.purchaseRecord(old)
+            storefront.outstanding = [current]
+            await workspace.billing.load()
+            var returned = current
+            returned.signedDate = Date()
+            storefront.result = .verified(returned)
+            await workspace.billing.purchase(next)
+            XCTAssertTrue(workspace.billing.error.isEmpty, workspace.billing.error)
+            XCTAssertEqual(workspace.billing.activity, .idle)
+            XCTAssertEqual(workspace.membershipStatus, .active(old, try XCTUnwrap(current.expirationDate)))
+            XCTAssertEqual(storefront.finished, [current.id])
+            var previous = current
+            previous.isUpgraded = true
+            let renewal = storefront.purchaseRecord(next, id: "10002")
+            storefront.outstanding = [previous, renewal]
+            await workspace.billing.refreshMembership()
+            XCTAssertEqual(workspace.membershipStatus, .active(next, try XCTUnwrap(renewal.expirationDate)))
+            XCTAssertEqual(storefront.finished, [current.id, renewal.id])
+        }
+    }
+
+    func testDeferredSwitchRejectsUnrelatedOrInvalidResults() async throws {
+        let (workspace, storefront, _) = try fixture()
+        let current = storefront.purchaseRecord(.week)
+        storefront.outstanding = [current]
+        await workspace.billing.load()
+        var other = storefront.purchaseRecord(.week, id: "10003")
+        other.purchaseDate = current.purchaseDate
+        other.expirationDate = current.expirationDate
+        var foreign = current
+        foreign.appTransactionID = "9999"
+        var revoked = current
+        revoked.revocationDate = Date()
+        var changed = current
+        changed.expirationDate = Date().addingTimeInterval(31536000)
+        for (plan, returned) in [(MembershipPlan.lifetime, current), (.year, other), (.year, foreign), (.year, revoked), (.year, changed)] {
+            storefront.outstanding = [current]
+            storefront.result = .verified(returned)
+            await workspace.billing.purchase(plan)
+            XCTAssertFalse(workspace.billing.error.isEmpty)
+            XCTAssertEqual(workspace.membershipStatus, .active(.week, try XCTUnwrap(current.expirationDate)))
+            XCTAssertEqual(storefront.finished, [current.id])
+        }
+    }
     func testActiveMemberCanSwitchOrBuyOutWithoutDuplicatingCurrentOrLifetime() async throws {
         let (workspace, storefront, _) = try fixture()
         storefront.outstanding = [storefront.purchaseRecord(.week)]
