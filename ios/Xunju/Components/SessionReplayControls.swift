@@ -4,7 +4,10 @@ import SwiftUI
 extension View {
     /// Only for app-authored labels and artwork. Never opt out a screen, form or
     /// button that also contains user text, pictures, or imported values.
-    func replayPublic() -> some View { postHogNoMask() }
+    func replayPublic() -> some View {
+        // Keep the SDK's sublayer observer local when SwiftUI replaces a long list.
+        postHogNoMask().compositingGroup()
+    }
 
     func replayPrivate() -> some View { postHogMask() }
 
