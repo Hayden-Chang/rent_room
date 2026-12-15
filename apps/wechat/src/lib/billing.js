@@ -126,7 +126,7 @@ export function createBilling(api,{url='',session=null,onExpired=()=>{},read=()=
           report('retry_confirmed');cached.pending=null;persist();
         }
       }
-      if(membershipInfo(credits).unlimited)throw Error('会员已开通，请刷新会员状态');
+      if(membershipInfo(credits).membership?.plan==='lifetime')throw Error('已永久买断，请勿重复购买');
       cached.pending={requestId:'cp'+Date.now().toString(36)+Math.random().toString(36).slice(2,14)};persist();
       let order;
       try{

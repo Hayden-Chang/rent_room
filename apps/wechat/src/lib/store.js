@@ -29,22 +29,24 @@ export function createStore(adapter,{getPacks=()=>0,getFreeLimit=()=>1,getCredit
   if(seeded)save();
   function capacity(){
     if(blocked)return {used:state.houses.filter(h=>!h.archived).length,limit:0,remaining:0,over:0,packs:0};
-    const info=creditsInfo(state,getPacks(),getFreeLimit(),getCreditAccount()),member=getMembership();
+    const member=getMembership(),info=creditsInfo(state,getPacks(),getFreeLimit(),getCreditAccount(),!!member);
     if(!member)return info;
-    return {...info,remaining:0,unlimited:member.lifetime===true||member.expiresAt>Date.now()};
+    const unlimited=member.lifetime===true||member.expiresAt>Date.now();
+    return {...info,remaining:unlimited?0:info.remaining,unlimited};
   }
   function checkCapacity(additional=1){
     if(blocked)throw Error(error);
     if(!getMembership())return assertCredits(state,getPacks(),getFreeLimit(),getCreditAccount(),additional);
     if(!Number.isSafeInteger(additional)||additional<0)throw Error('新增房源数量无效');
     const info=capacity();
-    if(additional&&!info.unlimited)throw Object.assign(Error('房源点数不足，请先开通会员'),{code:'HOUSE_CAPACITY',additional});
+    if(additional>info.remaining&&!info.unlimited)throw Object.assign(Error('房源点数不足，请先开通会员'),{code:'HOUSE_CAPACITY',additional});
     return info;
   }
   function spend(state){
-    if(spendCreation)spendCreation();
-    else if(getMembership())checkCapacity();
-    else spendCredit(state,getPacks(),getFreeLimit(),getCreditAccount());
+    if(spendCreation)return spendCreation();
+    const member=getMembership();
+    if(member&&(member.lifetime===true||member.expiresAt>Date.now()))return;
+    spendCredit(state,getPacks(),getFreeLimit(),getCreditAccount(),!!member);
   }
   return {
     get:()=>state,status:()=>({error,blocked,revision}),subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);},save,change,edit,

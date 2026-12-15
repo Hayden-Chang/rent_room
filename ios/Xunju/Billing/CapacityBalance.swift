@@ -8,6 +8,7 @@ struct CapacityBalance: Codable, Sendable, Equatable {
     let revision: Int
     var capacity: CapacityPolicy? = nil
     var membership: MembershipStatus? = nil
+    var subscriptionEnd: Date? = nil
     var membershipContext: JSONValue {
         switch membership {
         case .lifetime: .object(["lifetime": .bool(true)])

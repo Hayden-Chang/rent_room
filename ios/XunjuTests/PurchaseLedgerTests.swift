@@ -8,6 +8,28 @@ final class PurchaseLedgerTests: XCTestCase {
             environment: "Sandbox", appTransactionID: identity.appTransactionID, quantity: quantity,
             revocationDate: revoked ? Date(timeIntervalSince1970: signed) : nil, signedDate: Date(timeIntervalSince1970: signed))
     }
+    func testLegacyLedgerAndOfflineCacheRetainPackWithoutGrantingLifetime() throws {
+        var ledger = PurchaseLedger(account: identity.account, environment: "Sandbox")
+        ledger.entries = ["1": .init(transaction: transaction(), revision: 1)]
+        ledger.retiredFreeCredits = true
+        var balance = try ledger.balance(policy: .initial)
+        XCTAssertEqual(balance.packs, 1)
+        XCTAssertNil(balance.membership)
+        try ledger.apply([transaction()], identity: identity, snapshotStartedAt: 1, minimumRevision: 1)
+        XCTAssertNil(try ledger.balance(policy: .initial).membership)
+        let root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let cache = PurchaseCapacityCache(root: root)
+        balance.membership = .lifetime(legacy: true)
+        try cache.write(balance)
+        let cached = try XCTUnwrap(cache.read())
+        XCTAssertNil(cached.membership)
+        XCTAssertEqual(cached.packs, 1)
+        balance.membership = .lifetime(legacy: false)
+        try cache.write(balance)
+        XCTAssertEqual(try cache.read()?.membership, .lifetime(legacy: false))
+    }
     func testQuantitiesDeduplicateAndNewestRefundWinsRegardlessOfOrder() throws {
         for history in [[transaction(quantity: 2), transaction(quantity: 2, revoked: true, signed: 2)],
                         [transaction(quantity: 2, revoked: true, signed: 2), transaction(quantity: 2)]] {

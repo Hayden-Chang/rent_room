@@ -33,7 +33,12 @@ struct PurchaseCapacityCache {
     private var url: URL { root.appending(path: "purchase-capacity.json") }
     func read() throws -> CapacityBalance? {
         guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-        do { return try JSONDecoder().decode(CapacityBalance.self, from: Data(contentsOf: url)).validated() }
+        do {
+            var cached = try JSONDecoder().decode(CapacityBalance.self, from: Data(contentsOf: url)).validated()
+            // A legacy pack alone is not a verified non-consumable transaction.
+            if cached.membership == .lifetime(legacy: true) { cached.membership = nil }
+            return cached
+        }
         catch { throw CoreFailure(message: "本机购买容量读取失败，原记录已保留，请恢复容量") }
     }
     func legacyPacks(seed: Int?) throws -> Int {

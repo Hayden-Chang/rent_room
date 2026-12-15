@@ -43,13 +43,14 @@ enum CapacityBusinessFixture {
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         if ["refund", "legacy", "expired"].contains(mode), !FileManager.default.fileExists(atPath: file.path) { try save([transaction]) }
     }
-    var transaction: CapacityTransaction { record(.year) }
-    private func record(_ plan: MembershipPlan) -> CapacityTransaction {
-        let start = mode == "expired" ? Date().addingTimeInterval(-366 * 86400) : Date()
+    var transaction: CapacityTransaction { record(.year, id: "10001", initial: true) }
+    private func record(_ plan: MembershipPlan, id: String, initial: Bool = false) -> CapacityTransaction {
+        let legacy = initial && mode == "legacy"
+        let start = initial && mode == "expired" ? Date().addingTimeInterval(-366 * 86400) : Date()
         let duration: TimeInterval = plan == .week ? 7 * 86400 : 365 * 86400
-        return CapacityTransaction(id: "10001", productID: mode == "legacy" ? PurchaseLedger.productID : plan.productID, accountToken: nil,
+        return CapacityTransaction(id: id, productID: legacy ? PurchaseLedger.productID : plan.productID, accountToken: nil,
             environment: "Sandbox", appTransactionID: CapacityBusinessFixture.identity.appTransactionID, purchaseDate: start,
-            expirationDate: mode == "legacy" || plan == .lifetime ? nil : start.addingTimeInterval(duration))
+            expirationDate: legacy || plan == .lifetime ? nil : start.addingTimeInterval(duration))
     }
     func products(for ids: [String]) throws -> [CapacityProduct] {
         guard mode != "unavailable" else { throw CoreFailure(message: "会员方案暂不可用，请稍后重试") }
@@ -60,8 +61,10 @@ enum CapacityBusinessFixture {
     }
     func purchase(_ product: CapacityProduct, accountToken: UUID) throws -> CapacityPurchaseResult {
         guard mode != "refund", let plan = MembershipPlan(productID: product.id) else { return .cancelled }
-        let transaction = record(plan)
-        try save([transaction])
+        var orders = try history()
+        let transaction = record(plan, id: String(10001 + orders.count))
+        orders.append(transaction)
+        try save(orders)
         return mode == "pending" ? .pending : .verified(transaction)
     }
     func transactions(synchronize: Bool) throws -> [CapacityTransaction] {

@@ -5,7 +5,7 @@ import {protectedPage} from '../../lib/auth-page.js';
 import {service,notify} from '../../lib/ui.js';
 import {continueHouseAction} from '../../lib/house-intent.js';
 Page(withAppShare(protectedPage({
- data:{plans:pricedPlans(),selected:'year',membership:null,unlimited:false,expiry:'',remaining:0,pending:false,busy:false,error:'',configured:false,authenticated:false,intent:null,fromCreation:false},
+ data:{plans:pricedPlans(),selected:'year',membership:null,unlimited:false,expiry:'',remaining:0,paidRemaining:0,pending:false,busy:false,error:'',configured:false,authenticated:false,intent:null,fromCreation:false},
  onLoad(options){this.hasIntent=options.intent==='1';if(plans.some(item=>item.plan===options.plan))this.setData({selected:options.plan});},
  select({detail}){if(!this.data.busy&&plans.some(item=>item.plan===detail.plan))this.setData({selected:detail.plan});},
  onHide(){clearTimeout(this.expiryTimer);},

@@ -83,15 +83,15 @@ import Observation
     }
     func purchase(_ plan: MembershipPlan = .year) async {
         guard !activity.busy, !pending, let product = products[plan], let buyer = identity,
-              workspace?.membershipStatus.unlimited != true else { return }
+              workspace?.membershipStatus.canPurchase(plan) == true else { return }
         activity = .purchasing; error = ""
         defer { activity = pending ? .pending : .idle }
         do {
             let identity = try await reconcile(synchronize: false)
             guard buyer.account == identity.account, products[plan]?.id == product.id,
-                  workspace?.membershipStatus.unlimited != true else { return }
+                  workspace?.membershipStatus.canPurchase(plan) == true else { return }
             try await refreshProducts(identity)
-            guard !pending, workspace?.membershipStatus.unlimited != true else { return }
+            guard !pending, workspace?.membershipStatus.canPurchase(plan) == true else { return }
             guard let currentProduct = products[plan] else {
                 error = "会员方案暂不可用，请稍后重试"
                 return

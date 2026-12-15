@@ -13,6 +13,14 @@ struct PurchaseLedger: Codable {
     var revision: Int = 0
     var entries: [String: Entry] = [:]
     var retiredFreeCredits: Bool?
+    // Older ledgers retired free credit even for an ordinary ten-credit pack.
+    // Only a membership can do so. Keep that fact after an empty restore.
+    var retiredByMembership: Bool?
+    private var hasMembershipHistory: Bool {
+        if let retiredByMembership { return retiredByMembership }
+        if entries.isEmpty { return retiredFreeCredits == true }
+        return entries.values.contains { MembershipPlan(productID: $0.transaction.productID) != nil }
+    }
 
     func balance(policy: CapacityPolicy) throws -> CapacityBalance {
         var packs = 0
@@ -35,11 +43,12 @@ struct PurchaseLedger: Codable {
             }
         }
         let membership: MembershipStatus?
-        if packs > 0 || purchasedLifetime { membership = .lifetime(legacy: packs > 0) }
+        if purchasedLifetime { membership = .lifetime(legacy: false) }
         else if let subscription { membership = .active(subscription.plan, subscription.end) }
-        else { membership = retiredFreeCredits == true ? .expired : nil }
+        else { membership = hasMembershipHistory ? .expired : nil }
         return try CapacityBalance(account: account, environment: environment, packs: packs,
-            limit: policy.freeLimit + packs * 10, revision: revision, capacity: policy, membership: membership).validated()
+            limit: policy.freeLimit + packs * 10, revision: revision, capacity: policy,
+            membership: membership, subscriptionEnd: subscription?.end).validated()
     }
 
     mutating func apply(_ transactions: [CapacityTransaction], identity: PurchaseIdentity,
@@ -80,7 +89,10 @@ struct PurchaseLedger: Codable {
                 updated[id] = entry
             }
         }
-        if !updated.isEmpty { retiredFreeCredits = true }
+        retiredByMembership = hasMembershipHistory || updated.values.contains {
+            MembershipPlan(productID: $0.transaction.productID) != nil
+        }
+        retiredFreeCredits = retiredByMembership
         entries = updated; revision = nextRevision
     }
 }

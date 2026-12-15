@@ -14,12 +14,14 @@ it('blocks creation at the exact expiry boundary even without a new response',()
   clock.mockReturnValue(1000000);
   expect(membershipInfo(credits)).toEqual({unlimited:false,membership:{plan:'expired'}});
   expect(canCreate(membershipInfo(credits))).toBe(false);
-  expect(membershipInfo(member({plan:'lifetime',legacy:true})).unlimited).toBe(true);
+  expect(membershipInfo(member({plan:'lifetime',legacy:false})).unlimited).toBe(true);
  }finally{clock.mockRestore();}
 });
 
 it.each([{unlimited:true},member({plan:'week'}),member({plan:'year',expiresAt:0}),member({plan:'expired'}),
- member({plan:'fake'}),{...member({plan:'week',expiresAt:5000}),remaining:2}
+ member({plan:'fake'}),{...member({plan:'week',expiresAt:5000}),remaining:2},
+ {...member({plan:'expired'}),unlimited:false,remaining:5,paidRemaining:3},
+ {...member({plan:'week',expiresAt:5000}),paidRemaining:-1}
 ])('fails closed for malformed membership data: %j',invalid=>{
  expect(()=>validateCreditBalance({...free,...invalid})).toThrow('会员');
 });
@@ -61,21 +63,32 @@ it.each([['week',653],['year',2010],['lifetime',4999]])('charges only the select
  let charges=0,orders=0;
  const api=async(method,args)=>{
   if(method==='requestVirtualPayment'){
-   charges++;expect(JSON.parse(args.signData)).toEqual(signed);expect(billing.snapshot().credits).toEqual(free);return {};
+   charges++;expect(JSON.parse(args.signData)).toEqual(signed);expect(billing.snapshot().credits).toEqual(charges===1?free:paid);return {};
   }
   let data;
   if(args.url.endsWith('/catalog'))data={plans:offers,available:true,creditVersion:1};
   else if(args.url.endsWith('/orders')){
    orders++;expect(args.data.productId).toBe(productId);expect(args.data.price).toBeUndefined();
-   data={packs:0,credits:free,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData:JSON.stringify(signed),paySig:'signed',signature:'user'}};
+   data={packs:0,credits:orders===1?free:paid,orderId,status:'unpaid',payment:{mode:'short_series_goods',signData:JSON.stringify(signed),paySig:'signed',signature:'user'}};
   }else data={packs:0,credits:paid,status:'paid'};
   return {statusCode:200,data};
  };
  const billing=createBilling(api,{url:'https://example.test',session});
  await billing.purchase(plan);
  expect(billing.snapshot().credits).toEqual(paid);
- await expect(billing.purchase(plan)).rejects.toThrow('已开通');
- expect(orders).toBe(1);expect(charges).toBe(1);
+ if(plan==='lifetime'){
+  for(const sku of plans)await expect(billing.purchase(sku.plan)).rejects.toThrow('买断');
+  expect(orders).toBe(1);expect(charges).toBe(1);
+ }else{
+  await billing.purchase(plan);
+  expect(orders).toBe(2);expect(charges).toBe(2);
+ }
+});
+
+it('keeps only remaining paid credits when a cached week expires',()=>{
+ const credits=validateCreditBalance({...member({plan:'week',expiresAt:1}),paidRemaining:6});
+ expect(membershipInfo(credits)).toMatchObject({unlimited:false,membership:{plan:'expired'},remaining:6});
+ expect(validateCreditBalance({...member({plan:'expired'}),unlimited:false,remaining:6,paidRemaining:6}).remaining).toBe(6);
 });
 
 it('never sells the old ten-credit offer or an unknown plan',async()=>{

@@ -15,12 +15,16 @@ describe('property credits presentation boundary',()=>{
   expect(template).not.toMatch(/disclosure|未使用的免费点数|不限新增房源数量<\/view>/);
   expect(template).toContain('不自动续费');
  });
- it('selects only real plans and suppresses new purchases for unlimited accounts',()=>{
+ it('allows active terms to renew or buy out but never resells lifetime',()=>{
   const controls=fixture({plans:[{plan:'week'}]});
   for(const plan of ['unlisted','week'])controls.act('select',{currentTarget:{dataset:{plan}}});
   expect(controls.events).toEqual([{event:'select',detail:{plan:'week'}}]);
-  const active=fixture({unlimited:true});active.act('purchase');active.act('restore');
-  expect(active.events).toEqual(['restore']);
+  const active=fixture({unlimited:true,membership:{plan:'week'},plans:[{plan:'lifetime'}]});
+  active.act('select',{currentTarget:{dataset:{plan:'lifetime'}}});active.act('purchase');
+  expect(active.events).toEqual([{event:'select',detail:{plan:'lifetime'}},'purchase']);
+  const permanent=fixture({unlimited:true,membership:{plan:'lifetime'},plans:[{plan:'week'}]});
+  permanent.act('select',{currentTarget:{dataset:{plan:'week'}}});permanent.act('purchase');permanent.act('restore');
+  expect(permanent.events).toEqual(['restore']);
  });
  it('emits purchase and restore intentions without granting credits',()=>{
   const f=fixture();f.act('purchase');f.act('restore');
