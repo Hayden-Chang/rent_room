@@ -19,11 +19,11 @@ struct SpeedStatusCard: View {
     let cancel: () -> Void, retry: () -> Void, save: () -> Void
     var body: some View {
         VStack(spacing: 0) {
-            AppText("下载速度").font(.system(size: 15)).foregroundStyle(XJTheme.muted)
+            AppText("下载速度").replayPublic().font(.system(size: 15)).foregroundStyle(XJTheme.muted)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 AppText(reading.map { String(format: "%.2f", $0.mbps) } ?? "—").font(.system(size: 52, weight: .semibold)).monospacedDigit()
                     .foregroundStyle(XJTheme.primary).accessibilityIdentifier("speed.value")
-                AppText("Mbps").font(.system(size: 15)).foregroundStyle(XJTheme.muted)
+                AppText("Mbps").replayPublic().font(.system(size: 15)).foregroundStyle(XJTheme.muted)
             }.padding(.top, 34).padding(.bottom, 38)
             GeometryReader { geometry in
                 Capsule().fill(XJTheme.soft)
@@ -34,7 +34,7 @@ struct SpeedStatusCard: View {
                     .multilineTextAlignment(.center).padding(.top, 24).accessibilityIdentifier("speed.message")
             }
             if state != .done {
-                Button(AppCopy.text(state.active ? "取消" : (isSaveError ? "重试保存" : "重新测速")), action: state.active ? cancel : (isSaveError ? save : retry))
+                Button(AppCopy.text(state.active ? "取消" : (isSaveError ? "重试保存" : "重新测速")), action: state.active ? cancel : (isSaveError ? save : retry)).replayPublic()
                     .font(.system(size: 15)).foregroundStyle(state.active ? XJTheme.muted : XJTheme.primary)
                     .padding(.horizontal, 28).frame(minHeight: 44).background(state.active ? XJTheme.background : XJTheme.soft)
                     .clipShape(Capsule()).padding(.top, 24).accessibilityIdentifier("speed.action")

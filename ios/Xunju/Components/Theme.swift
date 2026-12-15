@@ -15,9 +15,10 @@ enum XJTheme {
 
 struct XJButtonStyle: ButtonStyle {
     var primary = false
+    var privateLabel = false
 
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
+        configuration.label.replayPublic(when: !privateLabel)
             .font(.system(size: 14, weight: .medium))
             .frame(minHeight: 44)
             .frame(maxWidth: .infinity)
@@ -44,7 +45,7 @@ struct XJIcon: View {
     var size: CGFloat = 24
 
     var body: some View {
-        Image(name).resizable().scaledToFit().frame(width: size, height: size)
+        Image(name).resizable().scaledToFit().frame(width: size, height: size).replayPublic()
             .accessibilityHidden(true)
     }
 }

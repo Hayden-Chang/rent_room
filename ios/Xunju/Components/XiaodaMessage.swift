@@ -20,7 +20,7 @@ struct XiaodaMessage<Actions: View>: View {
             if !hero { character }
             VStack(alignment: .leading, spacing: 12) {
                 speech(localizedText).frame(maxWidth: .infinity, alignment: hero ? .center : .leading).hidden().overlay(alignment: .topLeading) {
-                    speech(shown).frame(maxWidth: .infinity, alignment: hero ? .center : .leading)
+                    speech(shown).replayPublic().frame(maxWidth: .infinity, alignment: hero ? .center : .leading)
                 }
                     .padding(.vertical, max(0, ((actionLayout ? 34 : (compact ? 15 : 16) * 1.65) - UIFont.systemFont(ofSize: compact ? 15 : 16).lineHeight) / 2))
                     .fixedSize(horizontal: false, vertical: true)
@@ -53,7 +53,7 @@ struct XiaodaMessage<Actions: View>: View {
         }
     }
     private var character: some View {
-        Image("xiaoda-" + pose).resizable().scaledToFit()
+        Image("xiaoda-" + pose).resizable().replayPublic().scaledToFit()
             .frame(width: hero ? 144 : compact ? 72 : 88, height: hero ? 156 : compact ? 84 : 104).accessibilityHidden(true)
     }
     private func speech(_ value: String) -> XiaodaSpeechText {
@@ -91,7 +91,7 @@ struct XiaodaGuidanceCard: View {
                 if prompt["kind"].string != "intro" {
                     Button(AppCopy.text(prompt["kind"].string == "phase" ? "看看其他房子" : prompt["kind"].string == "return" ? "先等等" : "再等等")) {
                         action(prompt["kind"].string == "phase" ? "other" : "later")
-                    }.font(.system(size: 13)).accessibilityIdentifier("xiaoda.later")
+                    }.replayPublic().font(.system(size: 13)).accessibilityIdentifier("xiaoda.later")
                 }
                 Button(AppCopy.text(prompt["kind"].string == "return" ? "返回房源列表" : "去填写")) { action("accept") }
                     .buttonStyle(XJButtonStyle(primary: true)).accessibilityIdentifier("xiaoda.accept")
@@ -143,14 +143,14 @@ struct XiaodaTutorialOverlay: View {
                 XiaodaTutorialCardLayout(target: rect) {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 12) {
-                            AppText("\(step) / 4").font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(red: 112/255, green: 120/255, blue: 139/255))
+                            AppText("\(step) / 4").replayPublic().font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(red: 112/255, green: 120/255, blue: 139/255))
                             HStack(spacing: 6) {
                                 ForEach(1...4, id: \.self) { index in
                                     Capsule().fill(index <= step ? Color(red: 97/255, green: 89/255, blue: 232/255) : Color(red: 233/255, green: 234/255, blue: 242/255)).frame(height: 6)
                                 }
                             }.accessibilityHidden(true)
                         }
-                        AppText(entry["title"].string).font(.system(size: 21, weight: .bold))
+                        AppText(entry["title"].string).replayPublic().font(.system(size: 21, weight: .bold))
                             .foregroundStyle(Color(red: 48/255, green: 57/255, blue: 76/255))
                             .padding(.top, 12).padding(.bottom, 16).accessibilityIdentifier("coach.title")
                         XiaodaMessage(text: entry["text"].string, pose: entry["pose"].string,

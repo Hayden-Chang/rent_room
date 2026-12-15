@@ -111,10 +111,10 @@ struct WheelInputDialog: View {
                 .onTapGesture(perform: cancel).accessibilityLabel(AppCopy.text("取消选择")).accessibilityIdentifier("wheel.mask")
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
-                    AppText(draft.spec.title).font(.system(size: 18, weight: .semibold))
+                    AppText(draft.spec.title).replayPublic().font(.system(size: 18, weight: .semibold))
                     Spacer(minLength: 0)
                     Button(action: cancel) {
-                        Image(systemName: "xmark").font(.system(size: 17)).foregroundStyle(XJTheme.muted)
+                        Image(systemName: "xmark").replayPublic().font(.system(size: 17)).foregroundStyle(XJTheme.muted)
                             .frame(width: 44, height: 44).contentShape(Rectangle())
                     }.buttonStyle(.plain).accessibilityLabel(AppCopy.text("取消")).accessibilityIdentifier("wheel.close")
                 }
@@ -124,7 +124,7 @@ struct WheelInputDialog: View {
                         picker.frame(width: 160)
                         Group {
                             if draft.choices[draft.index].wheelLabel != draft.choices[draft.index].label {
-                                AppText(draft.spec.fixedSuffix).font(.system(size: 20)).accessibilityIdentifier("wheel.suffix")
+                                AppText(draft.spec.fixedSuffix).replayPublic().font(.system(size: 20)).accessibilityIdentifier("wheel.suffix")
                             } else { Color.clear.accessibilityHidden(true) }
                         }.frame(width: AppLanguage.shared.value == .english ? 84 : 48, height: 24, alignment: .leading).padding(.leading, -16)
                     }
@@ -142,8 +142,8 @@ struct WheelInputDialog: View {
             if discarding {
                 Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { discarding = false }
                 VStack(spacing: 0) {
-                    AppText("是否放弃修改？").font(.system(size: 18, weight: .semibold))
-                    AppText("本次选择尚未保存").font(.system(size: 13)).foregroundStyle(XJTheme.muted).padding(.top, 10).padding(.bottom, 24)
+                    AppText("是否放弃修改？").replayPublic().font(.system(size: 18, weight: .semibold))
+                    AppText("本次选择尚未保存").replayPublic().font(.system(size: 13)).foregroundStyle(XJTheme.muted).padding(.top, 10).padding(.bottom, 24)
                     HStack(spacing: 12) {
                         Button(AppCopy.text("继续编辑")) { discarding = false }.buttonStyle(MPButtonStyle(kind: .soft)).accessibilityIdentifier("wheel.keep")
                         Button(AppCopy.text("放弃修改"), action: close).buttonStyle(MPButtonStyle(kind: .danger)).accessibilityIdentifier("wheel.discard")

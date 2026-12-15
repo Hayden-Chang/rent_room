@@ -24,13 +24,13 @@ struct IssueEditorSurface: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 if readonly {
-                    AppText("房源已归档，问题只读").font(.system(size: 13)).foregroundStyle(XJTheme.muted)
+                    AppText("房源已归档，问题只读").replayPublic().font(.system(size: 13)).foregroundStyle(XJTheme.muted)
                 }
                 XJCard {
                     VStack(alignment: .leading, spacing: 0) {
                         HStack(spacing: 8) {
-                            AppText("标题").font(.system(size: 15, weight: .semibold))
-                            AppText("必填").font(.system(size: 11)).fixedSize().foregroundStyle(XJTheme.danger)
+                            AppText("标题").replayPublic().font(.system(size: 15, weight: .semibold))
+                            AppText("必填").replayPublic().font(.system(size: 11)).fixedSize().foregroundStyle(XJTheme.danger)
                                 .padding(.vertical, 2).padding(.horizontal, 6).background(XJTheme.dangerBackground)
                                 .clipShape(RoundedRectangle(cornerRadius: 4))
                         }.frame(minHeight: 22.5).padding(.bottom, 12)
@@ -39,7 +39,7 @@ struct IssueEditorSurface: View {
                             .background(.white).clipShape(RoundedRectangle(cornerRadius: 8))
                             .overlay(RoundedRectangle(cornerRadius: 8).stroke(titleError.isEmpty ? XJTheme.line : XJTheme.danger))
                             .focused($focused, equals: .title).disabled(readonly || busy)
-                            .accessibilityIdentifier("issueEditor.title")
+                            .accessibilityIdentifier("issueEditor.title").replayPrivate()
                         if !titleError.isEmpty {
                             AppText(titleError).font(.system(size: 12)).foregroundStyle(XJTheme.danger)
                                 .padding(.top, 6).accessibilityIdentifier("issueEditor.titleError")
@@ -47,14 +47,14 @@ struct IssueEditorSurface: View {
                         label("备注", hint: "选填").padding(.top, 24).padding(.bottom, 12)
                         ZStack(alignment: .topLeading) {
                             if note.isEmpty {
-                                AppText("补充问题详情、需要确认或跟进的事项…")
+                                AppText("补充问题详情、需要确认或跟进的事项…").replayPublic()
                                     .foregroundStyle(Color(white: 0.5)).padding(.horizontal, 12).padding(.vertical, 12)
                                     .allowsHitTesting(false)
                             }
                             TextEditor(text: limited($note, to: 10000)).scrollContentBackground(.hidden)
                                 .padding(.horizontal, 7).padding(.vertical, 4).frame(minHeight: 160)
                                 .focused($focused, equals: .note).disabled(readonly || busy)
-                                .accessibilityIdentifier("issueEditor.note")
+                                .accessibilityIdentifier("issueEditor.note").replayPrivate()
                         }.font(.system(size: 14)).lineSpacing(4).background(XJTheme.background)
                             .clipShape(RoundedRectangle(cornerRadius: 8))
                     }
@@ -63,7 +63,7 @@ struct IssueEditorSurface: View {
                     VStack(alignment: .leading, spacing: 12) {
                         label("影像", hint: "选填 · 照片或视频")
                         if media.isEmpty && readonly {
-                            AppText("未添加影像").font(.system(size: 13)).foregroundStyle(XJTheme.muted)
+                            AppText("未添加影像").replayPublic().font(.system(size: 13)).foregroundStyle(XJTheme.muted)
                         }
                         if !media.isEmpty { VStack(spacing: 10) {
                             ForEach(IssueMediaRows.arrange(media), id: \.first!.id) { row in
@@ -97,7 +97,7 @@ struct IssueEditorSurface: View {
             .safeAreaInset(edge: .bottom, spacing: 0) { footer }
             .toolbar {
                 ToolbarItemGroup(placement: .keyboard) {
-                    Spacer(); Button(AppCopy.text("完成")) { focused = nil }
+                    Spacer(); Button(AppCopy.text("完成")) { focused = nil }.replayPublic()
                 }
             }
             .alert(AppCopy.text("放弃修改？"), isPresented: $discarding) {
@@ -108,8 +108,8 @@ struct IssueEditorSurface: View {
 
     private func label(_ text: String, hint: String) -> some View {
         HStack(spacing: 8) {
-            AppText(text).font(.system(size: 15, weight: .semibold))
-            AppText(hint).font(.system(size: 12)).foregroundStyle(XJTheme.muted)
+            AppText(text).replayPublic().font(.system(size: 15, weight: .semibold))
+            AppText(hint).replayPublic().font(.system(size: 12)).foregroundStyle(XJTheme.muted)
         }.frame(minHeight: 22.5)
     }
     private func limited(_ binding: Binding<String>, to count: Int, isTitle: Bool = false) -> Binding<String> {
@@ -130,7 +130,7 @@ struct IssueEditorSurface: View {
                     .accessibilityIdentifier("issueEditor.preview.\(item.id)")
             }
             if !readonly {
-                Button(AppCopy.text("移除")) { removeMedia(item) }.font(.system(size: 12)).foregroundStyle(XJTheme.danger)
+                Button(AppCopy.text("移除")) { removeMedia(item) }.replayPublic().font(.system(size: 12)).foregroundStyle(XJTheme.danger)
                     .frame(maxWidth: .infinity, minHeight: 44).background(XJTheme.background)
                     .buttonStyle(.plain).disabled(busy).accessibilityIdentifier("issueEditor.remove.\(item.id)")
             }

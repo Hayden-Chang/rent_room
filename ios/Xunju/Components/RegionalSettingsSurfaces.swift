@@ -38,11 +38,11 @@ struct RegionalSettingsSection: View {
     private func row(_ key: String, detail: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Text(copy(key)).font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true)
+                Text(copy(key)).replayPublic().font(.system(size: 14, weight: .medium)).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 12)
                 Text(detail).font(.system(size: 12)).foregroundStyle(XJTheme.muted)
                     .multilineTextAlignment(.trailing).fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "chevron.right").font(.system(size: 11, weight: .semibold)).foregroundStyle(XJTheme.muted)
+                Image(systemName: "chevron.right").replayPublic().font(.system(size: 11, weight: .semibold)).foregroundStyle(XJTheme.muted)
             }.frame(minHeight: 52).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier(key)
     }
@@ -65,7 +65,7 @@ struct LanguageSelectionSurface: View {
                         }
                     }
                 }
-                Text(RegionalCopy.text("language.help", language: language))
+                Text(RegionalCopy.text("language.help", language: language)).replayPublic()
                     .font(.system(size: 13)).foregroundStyle(XJTheme.muted).padding(.horizontal, 4)
             }.padding(16)
         }.background(XJTheme.background)
@@ -81,12 +81,12 @@ struct CurrencySelectionSurface: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Image(systemName: "magnifyingglass").foregroundStyle(XJTheme.muted).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").replayPublic().foregroundStyle(XJTheme.muted).accessibilityHidden(true)
                 TextField(copy("currency.search"), text: $query)
                     .textInputAutocapitalization(.never).autocorrectionDisabled().submitLabel(.search)
-                    .accessibilityIdentifier("currency.search")
+                    .accessibilityIdentifier("currency.search").replayPrivate()
                 if !query.isEmpty {
-                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(XJTheme.muted) }
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill").replayPublic().foregroundStyle(XJTheme.muted) }
                         .accessibilityLabel(copy("common.cancel"))
                 }
             }.font(.system(size: 15)).padding(12).background(.white, in: RoundedRectangle(cornerRadius: 10)).padding(16)
@@ -98,13 +98,13 @@ struct CurrencySelectionSurface: View {
                                 subtitle: copy("currency.automaticHelp"),
                                 selected: preferences.currencySelection == .automatic, identifier: "currency.automatic") { select(nil) }
                         }
-                        Text(copy("currency.help")).font(.system(size: 13)).foregroundStyle(XJTheme.muted).padding(.horizontal, 4)
+                        Text(copy("currency.help")).replayPublic().font(.system(size: 13)).foregroundStyle(XJTheme.muted).padding(.horizontal, 4)
                         currencyGroup("currency.common", codes: CurrencyCatalog.common.filter { CurrencyCatalog.codes.contains($0) })
                     }
                     let matches = CurrencyCatalog.matching(query, language: language)
                     let codes = query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? matches.filter { !CurrencyCatalog.common.contains($0) } : matches
                     if codes.isEmpty {
-                        Text(copy("currency.noResults")).font(.system(size: 15)).foregroundStyle(XJTheme.muted)
+                        Text(copy("currency.noResults")).replayPublic().font(.system(size: 15)).foregroundStyle(XJTheme.muted)
                             .frame(maxWidth: .infinity).padding(.vertical, 32).accessibilityIdentifier("currency.empty")
                     } else { currencyGroup(query.isEmpty ? "currency.all" : nil, codes: codes) }
                 }.padding(.horizontal, 16).padding(.bottom, 24)
@@ -116,7 +116,7 @@ struct CurrencySelectionSurface: View {
 
     private func currencyGroup(_ title: String?, codes: [String]) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            if let title { Text(copy(title)).font(.system(size: 13, weight: .medium)).foregroundStyle(XJTheme.muted).padding(.horizontal, 4) }
+            if let title { Text(copy(title)).replayPublic().font(.system(size: 13, weight: .medium)).foregroundStyle(XJTheme.muted).padding(.horizontal, 4) }
             LazyVStack(spacing: 0) {
                 ForEach(codes, id: \.self) { code in
                     RegionalChoiceRow(title: CurrencyCatalog.settingsLabel(code, language: language),
@@ -140,11 +140,11 @@ private struct RegionalChoiceRow: View {
         Button(action: action) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(title).font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
-                    if !subtitle.isEmpty { Text(subtitle).font(.system(size: 12)).foregroundStyle(XJTheme.muted) }
+                    Text(title).replayPublic().font(.system(size: 15)).fixedSize(horizontal: false, vertical: true)
+                    if !subtitle.isEmpty { Text(subtitle).replayPublic().font(.system(size: 12)).foregroundStyle(XJTheme.muted) }
                 }
                 Spacer(minLength: 12)
-                Image(systemName: "checkmark").font(.system(size: 16, weight: .semibold)).foregroundStyle(XJTheme.primary)
+                Image(systemName: "checkmark").replayPublic().font(.system(size: 16, weight: .semibold)).foregroundStyle(XJTheme.primary)
                     .opacity(selected ? 1 : 0).accessibilityHidden(true)
             }.padding(.vertical, 14).frame(minHeight: 52).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain).accessibilityIdentifier(identifier)
@@ -166,8 +166,8 @@ struct CurrencyLocationPrompt: View {
         ZStack {
             Color.black.opacity(0.35).ignoresSafeArea()
             VStack(spacing: 20) {
-                Image(systemName: "location.circle.fill").font(.system(size: 42)).foregroundStyle(XJTheme.primary).accessibilityHidden(true)
-                Text(copy("location.title")).font(.system(size: 20, weight: .semibold)).multilineTextAlignment(.center)
+                Image(systemName: "location.circle.fill").replayPublic().font(.system(size: 42)).foregroundStyle(XJTheme.primary).accessibilityHidden(true)
+                Text(copy("location.title")).replayPublic().font(.system(size: 20, weight: .semibold)).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("currency.prompt.title")
                 if busy {
                     ProgressView(copy("location.loading")).font(.system(size: 14)).accessibilityIdentifier("currency.prompt.loading")

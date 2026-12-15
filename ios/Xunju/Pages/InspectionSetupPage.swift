@@ -29,6 +29,7 @@ struct InspectionSetupPage: View {
                 step = value["step"].string; ready = true
             }
         }
+        .modifier(ReplayLaunchPrompt(session: workspace.replay, ready: ready && workspace.canOfferUsageSharing))
     }
 }
 
@@ -46,18 +47,18 @@ struct InspectionTemplatesPage: View {
                     ForEach(InspectionMode.allCases, id: \.self) { mode in
                         HStack(spacing: 8) {
                             Button { editing = mode } label: {
-                                AppText(mode.title).font(.system(size: 14, weight: .medium)).foregroundStyle(XJTheme.ink)
+                                AppText(mode.title).replayPublic().font(.system(size: 14, weight: .medium)).foregroundStyle(XJTheme.ink)
                                     .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityIdentifier("templates.edit.\(mode.rawValue)")
                             Button { selected = mode } label: {
                                 ZStack {
                                     Circle().fill(selected == mode ? XJTheme.primary : .white)
                                     Circle().strokeBorder(selected == mode ? XJTheme.primary : Color(white: 0.84), lineWidth: 1)
-                                    if selected == mode { AppText("✓").font(.system(size: 16)).foregroundStyle(.white) }
+                                    if selected == mode { AppText("✓").replayPublic().font(.system(size: 16)).foregroundStyle(.white) }
                                 }.frame(width: 24, height: 24).frame(width: 44, height: 44).contentShape(Rectangle())
                             }.buttonStyle(.plain).accessibilityLabel(AppCopy.text(mode.title)).accessibilityIdentifier("setup.mode.\(mode.rawValue)")
                                 .accessibilityAddTraits(selected == mode ? .isSelected : [])
-                            AppText("›").font(.system(size: 24)).foregroundStyle(XJTheme.muted).onTapGesture { editing = mode }
+                            AppText("›").replayPublic().font(.system(size: 24)).foregroundStyle(XJTheme.muted).onTapGesture { editing = mode }
                         }.overlay(alignment: .bottom) { XJTheme.line.frame(height: 1) }
                     }
                 }
@@ -70,7 +71,7 @@ struct InspectionTemplatesPage: View {
             .overlay {
                 if leaving { MPBottomSheet(close: { leaving = false }) {
                     VStack(alignment: .leading, spacing: 12) {
-                        AppText("要更换模板吗？").font(.system(size: 17, weight: .semibold))
+                        AppText("要更换模板吗？").replayPublic().font(.system(size: 17, weight: .semibold))
                         Button(AppCopy.text("更换并退出"), action: confirm).buttonStyle(MPButtonStyle(kind: .primary))
                         Button(AppCopy.text("不更换并退出")) { dismiss() }.buttonStyle(MPButtonStyle())
                         Button(AppCopy.text("继续选择")) { leaving = false }.buttonStyle(MPButtonStyle()).accessibilityIdentifier("templates.stay")
@@ -116,7 +117,7 @@ private struct InspectionTemplatePage: View {
             .overlay {
                 if leaving { MPBottomSheet(close: { leaving = false }) {
                     VStack(alignment: .leading, spacing: 12) {
-                        AppText("要保存修改吗？").font(.system(size: 17, weight: .semibold))
+                        AppText("要保存修改吗？").replayPublic().font(.system(size: 17, weight: .semibold))
                         Button(AppCopy.text("保存并退出"), action: save).buttonStyle(MPButtonStyle(kind: .primary))
                         Button(AppCopy.text("不保存退出")) { dismiss() }.buttonStyle(MPButtonStyle())
                         Button(AppCopy.text("继续编辑")) { leaving = false }.buttonStyle(MPButtonStyle()).accessibilityIdentifier("template.stay")

@@ -4,7 +4,7 @@ import SwiftUI
 struct MPSwitchStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
         HStack {
-            configuration.label.foregroundStyle(XJTheme.ink)
+            configuration.label.replayPublic().foregroundStyle(XJTheme.ink)
             Spacer(minLength: 8)
             Button { configuration.isOn.toggle() } label: {
                 Capsule().fill(configuration.isOn ? XJTheme.primary : Color(white: 0.9))

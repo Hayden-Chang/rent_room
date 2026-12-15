@@ -11,7 +11,7 @@ struct HouseDetailPage: View {
     var body: some View {
         VStack(spacing: 0) {
             if workspace.store.house(id)["archived"].bool {
-                AppText("已删除房源 · 只读查看，可在删除房源列表中还原")
+                AppText("已删除房源 · 只读查看，可在删除房源列表中还原").replayPublic()
                     .font(.system(size: 12)).foregroundStyle(XJTheme.muted).padding(10)
                     .frame(maxWidth: .infinity).background(XJTheme.soft).accessibilityIdentifier("house.readonly")
             }
@@ -30,7 +30,7 @@ struct HouseDetailPage: View {
                 default: EmptyView()
                 } }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
-        }.background(XJTheme.background).miniNavigation(workspace.store.house(id)["name"].string, showsBack: !showCoach)
+        }.background(XJTheme.background).miniNavigation(workspace.store.house(id)["name"].string, privateTitle: true, showsBack: !showCoach)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 XJTabBar(selection: $tab, items: [("清单", "checklist"), ("影像", "media"), ("问题", "issues"), ("总结", "summary")],
                     mediaCount: workspace.store.house(id)["media"].array.count,
@@ -123,7 +123,7 @@ struct ChecklistPage: View {
                         }
                     }.padding(.horizontal, 16).background(.white).clipShape(RoundedRectangle(cornerRadius: 16)).id(section["title"].string)
                 }
-                if sections.isEmpty { AppText("没有符合条件的检查项").font(.system(size: 14)).foregroundStyle(XJTheme.muted).padding(32) }
+                if sections.isEmpty { AppText("没有符合条件的检查项").replayPublic().font(.system(size: 14)).foregroundStyle(XJTheme.muted).padding(32) }
             }
         }.overlayPreferenceValue(CoachAnchors.self) { anchors in
             if showCoach {
@@ -145,7 +145,7 @@ struct ChecklistPage: View {
             }
         }
             .fullScreenCover(item: $note) { target in
-                MPNoteSheet(title: target.title + " · 备注", text: $noteText, readonly: readonly, error: noteError,
+                MPNoteSheet(title: target.title + " · 备注", privateTitle: target.id.hasPrefix("cost_"), text: $noteText, readonly: readonly, error: noteError,
                     close: { note = nil }, save: { saveNote(target) })
                     .ignoresSafeArea(.container, edges: .bottom)
                     .presentationBackground(.clear)
@@ -158,7 +158,7 @@ struct ChecklistPage: View {
             .toolbar { ToolbarItemGroup(placement: .keyboard) {
                 if isActive && note == nil && cost == nil {
                 Spacer()
-                Button(AppCopy.text("完成")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+                Button(AppCopy.text("完成")) { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }.replayPublic()
                     .accessibilityIdentifier("checklist.keyboard.done")
                 }
             } }
@@ -201,7 +201,7 @@ struct ChecklistPage: View {
     }
     @ViewBuilder private func checklistRow(_ row: JSONValue, hideDivider: Bool) -> some View {
         if row["kind"].string == "add-cost" {
-            Button(AppCopy.text("＋")) { if !coordinator.consumeTap() { costText = ""; costError = ""; cost = row } }
+            Button(AppCopy.text("＋")) { if !coordinator.consumeTap() { costText = ""; costError = ""; cost = row } }.replayPublic()
                 .font(.system(size: 24)).foregroundStyle(Color(red: 141/255, green: 149/255, blue: 163/255))
                 .frame(width: 44, height: 44).frame(maxWidth: .infinity).buttonStyle(.plain).disabled(readonly)
                 .accessibilityLabel(AppCopy.text("添加" + row["title"].string)).accessibilityIdentifier("checklist.cost.\(row.id)")
@@ -338,15 +338,15 @@ struct NoteEditor: View {
     var body: some View {
         NavigationStack {
             VStack(alignment: .leading, spacing: 12) {
-                TextEditor(text: $text).font(.system(size: 14)).disabled(readonly)
+                TextEditor(text: $text).replayPrivate().font(.system(size: 14)).disabled(readonly)
                     .accessibilityIdentifier("note.text")
                     .onChange(of: text) { _, value in if value.count > 10000 { text = String(value.prefix(10000)) } }
                 if !error.isEmpty { AppText(error).font(.system(size: 13)).foregroundStyle(XJTheme.danger) }
             }.padding(16).navigationTitle(AppCopy.text(title)).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .cancellationAction) { Button(AppCopy.text(readonly ? "关闭" : "取消")) { dismiss() } }
+                    ToolbarItem(placement: .cancellationAction) { Button(AppCopy.text(readonly ? "关闭" : "取消")) { dismiss() }.replayPublic() }
                     if !readonly { ToolbarItem(placement: .confirmationAction) {
-                        Button(AppCopy.text("保存备注")) { do { try save(text); dismiss() } catch { self.error = error.localizedDescription } }
+                        Button(AppCopy.text("保存备注")) { do { try save(text); dismiss() } catch { self.error = error.localizedDescription } }.replayPublic()
                     } }
                 }
         }.presentationDetents([.medium, .large])

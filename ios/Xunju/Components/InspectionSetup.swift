@@ -43,9 +43,9 @@ enum SetupStyle {
 struct XiaodaGreeting: View {
     var body: some View {
         HStack(spacing: 14) {
-            Image("xiaoda-greet").resizable().scaledToFit().frame(width: 88, height: 104)
+            Image("xiaoda-greet").resizable().replayPublic().scaledToFit().frame(width: 88, height: 104)
                 .accessibilityHidden(true)
-            AppText("你好呀！我是小搭。\n先让我了解一下你的偏好，\n给你最关心的事情排个序吧！")
+            AppText("你好呀！我是小搭。\n先让我了解一下你的偏好，\n给你最关心的事情排个序吧！").replayPublic()
                 .font(.system(size: 16)).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
                 .foregroundStyle(SetupStyle.ink).padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -74,7 +74,7 @@ struct InspectionTemplateEditor: View {
             VStack(spacing: 0) {
                 ForEach(draft.order, id: \.self) { title in
                     HStack(spacing: 0) {
-                        AppText("≡")
+                        AppText("≡").replayPublic()
                             .font(.system(size: 20)).foregroundStyle(Color(red: 154/255, green: 158/255, blue: 178/255))
                             .frame(width: 54, height: 66).contentShape(Rectangle())
                             .highPriorityGesture(DragGesture(minimumDistance: 5, coordinateSpace: .global)
@@ -98,7 +98,7 @@ struct InspectionTemplateEditor: View {
                             .accessibilityIdentifier("setup.drag.\(title)")
                             .accessibilityAction(named: AppCopy.text("上移")) { move(title, offset: -1) }
                             .accessibilityAction(named: AppCopy.text("下移")) { move(title, offset: 1) }
-                        AppText(title).font(.system(size: 16, weight: .semibold))
+                        AppText(title).replayPublic().font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(draft.disabled.contains(title) ? Color(red: 182/255, green: 185/255, blue: 198/255) : Color(red: 41/255, green: 50/255, blue: 75/255))
                             .strikethrough(draft.disabled.contains(title))
                             .frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 12)
@@ -192,7 +192,7 @@ struct InspectionModeChoice: View {
                         .accessibilityLabel(AppCopy.text(mode.title)).accessibilityValue(AppCopy.text(selection == mode ? "已选择" : "未选择"))
                         .accessibilityAddTraits(selection == mode ? .isSelected : [])
                     if showsExamples { VStack(alignment: .leading, spacing: 8) {
-                        AppText("示例").font(.system(size: 12, weight: .semibold)).foregroundStyle(XJTheme.muted)
+                        AppText("示例").replayPublic().font(.system(size: 12, weight: .semibold)).foregroundStyle(XJTheme.muted)
                             .padding(.horizontal, 8).padding(.vertical, 3).background(XJTheme.background, in: RoundedRectangle(cornerRadius: 5))
                         if mode == .simple { simpleExample } else { detailedExample }
                     }.padding(12).background(.white, in: RoundedRectangle(cornerRadius: 12)) }
@@ -205,34 +205,34 @@ struct InspectionModeChoice: View {
     }
 
     private func title(_ mode: InspectionMode) -> some View {
-        AppText(mode.title).font(.system(size: 18, weight: .bold)).foregroundStyle(selection == mode ? Color(red: 81/255, green: 73/255, blue: 207/255) : SetupStyle.ink).frame(minHeight: 27)
+        AppText(mode.title).replayPublic().font(.system(size: 18, weight: .bold)).foregroundStyle(selection == mode ? Color(red: 81/255, green: 73/255, blue: 207/255) : SetupStyle.ink).frame(minHeight: 27)
     }
     private func subtitle(_ mode: InspectionMode) -> some View {
-        AppText(showsExamples ? mode.detail : (mode == .simple ? "90个检查项，突出重点" : "200+检查项，更加全面")).font(.system(size: 14)).foregroundStyle(Color(red: 96/255, green: 107/255, blue: 125/255)).frame(minHeight: 21)
+        AppText(showsExamples ? mode.detail : (mode == .simple ? "90个检查项，突出重点" : "200+检查项，更加全面")).replayPublic().font(.system(size: 14)).foregroundStyle(Color(red: 96/255, green: 107/255, blue: 125/255)).frame(minHeight: 21)
     }
     private var simpleExample: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                AppText("生活配套方便").font(.system(size: 16, weight: .semibold))
+                AppText("生活配套方便").replayPublic().font(.system(size: 16, weight: .semibold))
                 Spacer(minLength: 8)
                 answer("是", problem: false); answer("否", problem: true)
             }
-            AppText("看看附近的超市、菜市场、餐饮、药店、医院和快递，以及外卖能否上楼。")
+            AppText("看看附近的超市、菜市场、餐饮、药店、医院和快递，以及外卖能否上楼。").replayPublic()
                 .font(.system(size: 14)).lineSpacing(5).foregroundStyle(XJTheme.muted)
             HStack(alignment: .firstTextBaseline, spacing: 10) {
-                AppText("备注").foregroundStyle(XJTheme.muted)
-                AppText("附近没有菜市场").foregroundStyle(XJTheme.danger)
+                AppText("备注").replayPublic().foregroundStyle(XJTheme.muted)
+                AppText("附近没有菜市场").replayPublic().foregroundStyle(XJTheme.danger)
                 Spacer(minLength: 0)
             }.font(.system(size: 14)).padding(10).background(XJTheme.dangerBackground, in: RoundedRectangle(cornerRadius: 8))
         }.fixedSize(horizontal: false, vertical: true)
     }
     private var detailedExample: some View {
         VStack(alignment: .leading, spacing: 0) {
-            AppText("生活配套").font(.system(size: 16, weight: .semibold)).padding(.bottom, 6)
+            AppText("生活配套").replayPublic().font(.system(size: 16, weight: .semibold)).padding(.bottom, 6)
             ForEach(details, id: \.self) { label in
                 let problem = label == "附近有菜市场"
                 HStack {
-                    AppText(label).font(.system(size: 14)).foregroundStyle(problem ? XJTheme.danger : SetupStyle.ink)
+                    AppText(label).replayPublic().font(.system(size: 14)).foregroundStyle(problem ? XJTheme.danger : SetupStyle.ink)
                     Spacer(); answer(problem ? "否" : "是", problem: problem)
                 }.padding(.horizontal, 6).frame(minHeight: 38)
                     .background(problem ? XJTheme.dangerBackground : .clear, in: RoundedRectangle(cornerRadius: 6))
@@ -241,7 +241,7 @@ struct InspectionModeChoice: View {
         }
     }
     private func answer(_ text: String, problem: Bool) -> some View {
-        AppText(text).font(.system(size: 14, weight: problem ? .semibold : .regular))
+        AppText(text).replayPublic().font(.system(size: 14, weight: problem ? .semibold : .regular))
             .foregroundStyle(problem ? XJTheme.danger : XJTheme.muted)
             .frame(width: 32, height: 28)
             .background(problem ? XJTheme.dangerBackground : XJTheme.background, in: RoundedRectangle(cornerRadius: 6))
@@ -264,13 +264,13 @@ struct InspectionSetupSurface: View {
                     HStack(spacing: 6) {
                         Capsule().fill(SetupStyle.purple).frame(height: 8)
                         Capsule().fill(choosingMode ? SetupStyle.purple : SetupStyle.border).frame(height: 8)
-                        AppText(choosingMode ? "2 / 2" : "1 / 2").font(.system(size: 12, weight: .semibold)).padding(.leading, 10)
+                        AppText(choosingMode ? "2 / 2" : "1 / 2").replayPublic().font(.system(size: 12, weight: .semibold)).padding(.leading, 10)
                     }.foregroundStyle(XJTheme.muted).id("setup.top")
                     VStack(alignment: .leading, spacing: 8) {
                         if !choosingMode && !conciseWelcome {
-                            AppText("和小搭一起，准备看房").font(.system(size: 12, weight: .semibold)).foregroundStyle(XJTheme.muted)
+                            AppText("和小搭一起，准备看房").replayPublic().font(.system(size: 12, weight: .semibold)).foregroundStyle(XJTheme.muted)
                         }
-                        AppText(choosingMode ? "选一种记录方式" : "定制你的看房清单")
+                        AppText(choosingMode ? "选一种记录方式" : "定制你的看房清单").replayPublic()
                             .font(.system(size: 24, weight: .bold)).foregroundStyle(SetupStyle.ink)
                     }
                     if choosingMode { InspectionModeChoice(selection: $mode, showsExamples: !conciseWelcome) }
@@ -286,7 +286,7 @@ struct InspectionSetupSurface: View {
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     HStack(spacing: 12) {
                         if choosingMode {
-                            Button(AppCopy.text("返回调整")) { if changeStep("sort") { choosingMode = false; proxy.scrollTo("setup.top", anchor: .top) } }
+                            Button(AppCopy.text("返回调整")) { if changeStep("sort") { choosingMode = false; proxy.scrollTo("setup.top", anchor: .top) } }.replayPublic()
                                 .font(.system(size: 15, weight: .semibold)).foregroundStyle(SetupStyle.purple)
                                 .frame(minHeight: 50).accessibilityIdentifier("setup.back")
                         }
@@ -304,7 +304,7 @@ struct InspectionSetupSurface: View {
 struct SetupButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 16, weight: .bold)).foregroundStyle(enabled ? .white : Color(red: 133/255, green: 139/255, blue: 154/255))
+        configuration.label.replayPublic().font(.system(size: 16, weight: .bold)).foregroundStyle(enabled ? .white : Color(red: 133/255, green: 139/255, blue: 154/255))
             .frame(maxWidth: .infinity).frame(minHeight: 50)
             .background(enabled ? Color(red: 82 / 255, green: 80 / 255, blue: 220 / 255) : Color(red: 229/255, green: 231/255, blue: 237/255), in: RoundedRectangle(cornerRadius: 14))
             .compositingGroup().shadow(color: enabled ? Color(red: 56 / 255, green: 54 / 255, blue: 179 / 255) : Color(red: 200/255, green: 203/255, blue: 213/255), radius: 0, y: configuration.isPressed ? 2 : 4)
