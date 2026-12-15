@@ -58,23 +58,23 @@ struct MPHouseCard: View {
                         if let image = item.cover {
                             GeometryReader { geometry in
                                 Image(uiImage: image).resizable().scaledToFill()
-                                    .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                                    .frame(width: geometry.size.width, height: geometry.size.height).clipped().replayPrivate()
                             }
                         }
                         else { XJIcon(name: "home-selected", size: 46).opacity(0.45) }
                     }.clipped()
-                    AppText(archived ? "已删除" : item.card.decision.isEmpty ? "待检查" : item.card.decision)
+                    AppText(archived ? "已删除" : item.card.decision.isEmpty ? "待检查" : item.card.decision).replayPublic(when: archived || item.card.decision.isEmpty)
                         .font(.system(size: 11, weight: .medium)).foregroundStyle(XJTheme.primary).padding(.horizontal, 8).padding(.vertical, 3)
                         .background(XJTheme.soft).clipShape(RoundedRectangle(cornerRadius: 6)).padding(10)
                 }.frame(height: 142).clipped()
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(verbatim: item.card.name).font(.system(size: 14, weight: .semibold)).lineLimit(1).frame(height: 20)
-                    Text(verbatim: AppCopy.monthlyRent(item.card.rent, currency: item.card.currencyCode)).font(.system(size: 17, weight: .semibold)).foregroundStyle(XJTheme.primary).frame(height: 24).padding(.vertical, 8)
-                    Text(verbatim: "\(item.card.address.isEmpty ? AppCopy.text("地址待填写") : item.card.address) · \(item.card.area)m²").font(.system(size: 11, weight: .medium)).foregroundStyle(XJTheme.muted).lineLimit(1).frame(height: 16).padding(.bottom, 10)
-                    if archived { AppText("\(item.card.issues) 个问题").font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted) }
+                    Text(verbatim: item.card.name).replayPrivate().font(.system(size: 14, weight: .semibold)).lineLimit(1).frame(height: 20)
+                    Text(verbatim: AppCopy.monthlyRent(item.card.rent, currency: item.card.currencyCode)).replayPrivate().font(.system(size: 17, weight: .semibold)).foregroundStyle(XJTheme.primary).frame(height: 24).padding(.vertical, 8)
+                    Text(verbatim: "\(item.card.address.isEmpty ? AppCopy.text("地址待填写") : item.card.address) · \(item.card.area)m²").replayPrivate().font(.system(size: 11, weight: .medium)).foregroundStyle(XJTheme.muted).lineLimit(1).frame(height: 16).padding(.bottom, 10)
+                    if archived { AppText("\(item.card.issues) 个问题").replayPublic().font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted) }
                     else if item.card.issues > 0 {
-                        AppText("\(item.card.issues) 个问题").font(.system(size: 11, weight: .medium)).foregroundStyle(XJTheme.danger).padding(.horizontal, 8).padding(.vertical, 3).background(XJTheme.dangerBackground).clipShape(RoundedRectangle(cornerRadius: 6))
-                    } else { AppText("检查 \(item.card.done) / \(item.card.total)").font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted) }
+                        AppText("\(item.card.issues) 个问题").replayPublic().font(.system(size: 11, weight: .medium)).foregroundStyle(XJTheme.danger).padding(.horizontal, 8).padding(.vertical, 3).background(XJTheme.dangerBackground).clipShape(RoundedRectangle(cornerRadius: 6))
+                    } else { AppText("检查 \(item.card.done) / \(item.card.total)").replayPublic().font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted) }
                     Spacer(minLength: 0)
                 }.padding(12).frame(height: 144).frame(maxWidth: .infinity, alignment: .leading)
             }.foregroundStyle(XJTheme.ink).background(.white).clipShape(RoundedRectangle(cornerRadius: 16)).contentShape(.interaction, RoundedRectangle(cornerRadius: 16))
@@ -94,13 +94,13 @@ struct MPActionMenu: View {
                 VStack(spacing: 0) {
                     if !title.isEmpty { AppText(title).font(.system(size: 13)).foregroundStyle(XJTheme.muted).padding(16) }
                     ForEach(actions.indices, id: \.self) { index in
-                        Button(action: actions[index].2) { AppText(actions[index].0).font(.system(size: 16))
+                        Button(action: actions[index].2) { AppText(actions[index].0).replayPublic().font(.system(size: 16))
                             .foregroundStyle(actions[index].1 ? XJTheme.danger : XJTheme.ink).frame(maxWidth: .infinity, minHeight: 54) }
                             .buttonStyle(.plain).accessibilityIdentifier(index < identifiers.count ? identifiers[index] : "")
                             .overlay(alignment: .top) { XJTheme.line.frame(height: 1) }
                     }
                 }.background(.white).clipShape(RoundedRectangle(cornerRadius: 12))
-                Button(AppCopy.text("取消"), action: close).font(.system(size: 16)).frame(maxWidth: .infinity, minHeight: 54).background(.white).clipShape(RoundedRectangle(cornerRadius: 12))
+                Button(AppCopy.text("取消"), action: close).replayPublic().font(.system(size: 16)).frame(maxWidth: .infinity, minHeight: 54).background(.white).clipShape(RoundedRectangle(cornerRadius: 12))
             }.padding(8)
         }
     }
@@ -124,7 +124,7 @@ struct MPComparisonSelection: View {
                                             if let image = house.cover {
                                                 GeometryReader { geometry in
                                                     Image(uiImage: image).resizable().scaledToFill()
-                                                        .frame(width: geometry.size.width, height: geometry.size.height).clipped()
+                                                        .frame(width: geometry.size.width, height: geometry.size.height).clipped().replayPrivate()
                                                 }
                                             }
                                             else { XJIcon(name: "home-selected", size: 46).opacity(0.45) }

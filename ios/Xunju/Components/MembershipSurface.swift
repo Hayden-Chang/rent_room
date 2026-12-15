@@ -47,7 +47,7 @@ struct MembershipSurface: View {
             if !permanent {
                 VStack(alignment: .leading, spacing: 10) {
                     Text(currentPlan == nil ? copy("开通会员，无限房源数量", "Unlimited properties with membership")
-                         : copy("续订或更换方案", "Renew or change plan"))
+                         : copy("续订或更换方案", "Renew or change plan")).replayPublic()
                         .font(.headline).padding(.bottom, 2)
                     ForEach(MembershipPlan.allCases, id: \.self) { plan in
                         option(plan)
@@ -57,7 +57,7 @@ struct MembershipSurface: View {
                     guard !unavailable else { return }
                     if managingCurrent { manage() } else { purchase(selected) }
                 } label: {
-                    Text(purchaseTitle).font(.headline).multilineTextAlignment(.center)
+                    Text(purchaseTitle).replayPublic().font(.headline).multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .foregroundStyle(.white).background(XJTheme.primary, in: .rect(cornerRadius: 15))
                 }
@@ -66,7 +66,7 @@ struct MembershipSurface: View {
                 .accessibilityIdentifier("membership.purchase")
             }
             if activity == .pending {
-                Text(copy("正在确认付款，请勿重复购买。", "Payment pending. Please don’t buy again."))
+                Text(copy("正在确认付款，请勿重复购买。", "Payment pending. Please don’t buy again.")).replayPublic()
                     .font(.subheadline).foregroundStyle(XJTheme.primary).accessibilityIdentifier("membership.pending")
             }
             if !error.isEmpty {
@@ -77,7 +77,7 @@ struct MembershipSurface: View {
                     Button(copy("管理订阅", "Manage subscription"), action: manage)
                         .disabled(activity.busy).accessibilityIdentifier("membership.manage")
                 }
-                Button(activity == .restoring ? copy("恢复中…", "Restoring…") : copy("恢复购买", "Restore purchases"), action: restore)
+                Button(activity == .restoring ? copy("恢复中…", "Restoring…") : copy("恢复购买", "Restore purchases"), action: restore).replayPublic()
                     .disabled(activity.busy).accessibilityIdentifier("membership.restore")
                 Link(copy("使用条款", "Terms"), destination: LegalPage.terms.url)
                 Link(copy("隐私政策", "Privacy"), destination: LegalPage.privacy.url)
@@ -92,13 +92,13 @@ struct MembershipSurface: View {
             Label(statusTitle, systemImage: "house.fill").font(.subheadline.bold()).foregroundStyle(XJTheme.primary)
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 Text(balanceTitle).font(.system(size: 36, weight: .bold, design: .rounded))
-                if !status.unlimited { Text(copy("点", "credits")).font(.headline) }
+                if !status.unlimited { Text(copy("点", "credits")).replayPublic().font(.headline) }
             }.accessibilityElement(children: .combine).accessibilityIdentifier("membership.balance")
             Text(summary).font(.subheadline).foregroundStyle(XJTheme.muted).fixedSize(horizontal: false, vertical: true)
         }
         .padding(20).frame(maxWidth: .infinity, alignment: .leading)
         .background(alignment: .topTrailing) {
-            Image(systemName: "infinity").font(.system(size: 78, weight: .bold, design: .rounded))
+            Image(systemName: "infinity").replayPublic().font(.system(size: 78, weight: .bold, design: .rounded))
                 .foregroundStyle(XJTheme.primary.opacity(0.10)).rotationEffect(.degrees(-15))
                 .offset(x: 10, y: 12).accessibilityHidden(true)
         }
@@ -112,14 +112,14 @@ struct MembershipSurface: View {
             selected = plan
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: chosen ? "checkmark.circle.fill" : "circle")
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle").replayPublic()
                     .font(.title3).foregroundStyle(chosen ? XJTheme.primary : XJTheme.muted)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(plan.name(english: english)).font(.body.bold())
-                    Text(detail(plan)).font(.caption).foregroundStyle(XJTheme.muted)
+                    Text(plan.name(english: english)).replayPublic().font(.body.bold())
+                    Text(detail(plan)).replayPublic().font(.caption).foregroundStyle(XJTheme.muted)
                 }
                 Spacer(minLength: 0)
-                Text(verbatim: prices[plan] ?? "—").font(.title3.bold().monospacedDigit())
+                Text(verbatim: prices[plan] ?? "—").replayPublic().font(.title3.bold().monospacedDigit())
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .background(chosen ? XJTheme.soft : .white, in: .rect(cornerRadius: 15))

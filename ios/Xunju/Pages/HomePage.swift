@@ -12,6 +12,10 @@ struct HomePage: View {
     @State private var continueCreate = false
     @State private var capacityAfterName = false
     @State private var homeMessage = ""
+    private var readyForPrompt: Bool {
+        path.isEmpty && !adding && managed == nil && exporting == nil && !capacity && !capacityAfterName && !continueCreate
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 16) {
@@ -19,7 +23,7 @@ struct HomePage: View {
                 if workspace.store.activeHouses.isEmpty {
                     if !homeMessage.isEmpty {
                         VStack(spacing: 0) {
-                            AppText("把看过的房子记下来").font(.system(size: 24, weight: .bold)).foregroundStyle(Color(red: 38/255, green: 48/255, blue: 71/255)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(minHeight: 33.6).padding(.top, 8).padding(.bottom, 28)
+                            AppText("把看过的房子记下来").replayPublic().font(.system(size: 24, weight: .bold)).foregroundStyle(Color(red: 38/255, green: 48/255, blue: 71/255)).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true).frame(minHeight: 33.6).padding(.top, 8).padding(.bottom, 28)
                             XiaodaMessage(text: homeMessage, pose: "greet", compact: false, hero: true) { EmptyView() }
                             Button(AppCopy.text("新建房源"), action: add).buttonStyle(SetupButtonStyle()).padding(.top, 28).accessibilityIdentifier("home.first")
                         }.padding(.horizontal, 4).padding(.top, 24).padding(.bottom, 20)
@@ -38,7 +42,7 @@ struct HomePage: View {
                 if !workspace.store.activeHouses.isEmpty && !homeMessage.isEmpty {
                     XiaodaMessage(text: homeMessage, pose: "point-down-right") {
                         HStack {
-                            Button(AppCopy.text("再等等")) { workspace.perform { try workspace.store.call("waitSecondHouse") }; refreshGuide() }
+                            Button(AppCopy.text("再等等")) { workspace.perform { try workspace.store.call("waitSecondHouse") }; refreshGuide() }.replayPublic()
                             Button(AppCopy.text("去添加"), action: add).buttonStyle(XJButtonStyle(primary: true))
                         }
                     }
@@ -83,8 +87,10 @@ struct HomePage: View {
             }
             .onAppear(perform: refreshGuide)
             .onDisappear { managed = nil }
-            .modifier(AppReviewPrompt(workspace: workspace, ready: path.isEmpty && !adding && managed == nil
-                && exporting == nil && !capacity && !capacityAfterName && !continueCreate, includeFilledItems: true))
+            .modifier(ReplayLaunchPrompt(session: workspace.replay, ready: readyForPrompt
+                && workspace.regional.preferences.currencyPromptHandled && workspace.canOfferUsageSharing))
+            .modifier(AppReviewPrompt(workspace: workspace, ready: readyForPrompt && !workspace.replay.showsLaunchPrompt,
+                includeFilledItems: true))
     }
     private func closeHouse() {
         if let id = path.last { workspace.perform { try workspace.store.call("leaveInspection", ["id": .string(id)]) } }
@@ -116,7 +122,7 @@ struct ArchivePage: View {
             VStack(spacing: 12) {
                 SaveBanner(workspace: workspace)
                 if workspace.store.archivedHouses.isEmpty {
-                    AppText("还没有删除的房源").foregroundStyle(XJTheme.muted).padding(.top, 56)
+                    AppText("还没有删除的房源").replayPublic().foregroundStyle(XJTheme.muted).padding(.top, 56)
                 }
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 12) {
                     ForEach(workspace.store.archivedHouses) { house in
@@ -126,7 +132,7 @@ struct ArchivePage: View {
                     }
                 }
                 if !workspace.store.archivedHouses.isEmpty {
-                    AppText("长按房源可还原或彻底删除").font(.system(size: 12)).foregroundStyle(XJTheme.muted).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
+                    AppText("长按房源可还原或彻底删除").replayPublic().font(.system(size: 12)).foregroundStyle(XJTheme.muted).padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }.padding(16)
         }.scrollDisabled(managed != nil).background(XJTheme.background).miniNavigation(AppCopy.text("删除房源"))

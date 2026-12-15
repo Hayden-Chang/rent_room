@@ -1,5 +1,6 @@
 import SwiftUI
 import MapKit
+import PostHog
 
 // Native MapKit / Core Location coordinates are WGS84. The canonical bridge
 // converts at the stored GCJ02 boundary; views never perform coordinate math.
@@ -50,7 +51,7 @@ struct PlacePickerSurface: View {
                     expandForSearch(); query = $0
                 }), prompt: AppText("搜索地址，更快填写").foregroundStyle(Color(white: 0.5)))
                     .font(.system(size: 14)).submitLabel(.search)
-                    .focused($searchFocused).onSubmit { searchFocused = false; search() }
+                    .focused($searchFocused).replayPrivate().onSubmit { searchFocused = false; search() }
                     .onChange(of: query) {
                         if query.count > 200 { query = String(query.prefix(200)) }
                         // PlaceSearch.start can seed a saved text-only address after appearance.
@@ -59,7 +60,7 @@ struct PlacePickerSurface: View {
                     .onChange(of: searchFocused) { if searchFocused && !readonly { expandForSearch() } }
                     .accessibilityLabel(AppCopy.text("搜索地址")).accessibilityIdentifier("place.query")
                 if !query.isEmpty {
-                    Button { expandForSearch(); query = ""; search() } label: { Image(systemName: "xmark").font(.system(size: 14)).frame(width: 32, height: 42) }
+                    Button { expandForSearch(); query = ""; search() } label: { Image(systemName: "xmark").replayPublic().font(.system(size: 14)).frame(width: 32, height: 42) }
                         .accessibilityLabel(AppCopy.text("清空搜索")).accessibilityIdentifier("place.clear")
                 }
             }.padding(.horizontal, 12).frame(minHeight: 44)
@@ -79,9 +80,9 @@ struct PlacePickerSurface: View {
                     if !collapsed && !readonly { search() }
                 } label: {
                     HStack {
-                        AppText(collapsed ? "展开地图" : "收起地图")
+                        AppText(collapsed ? "展开地图" : "收起地图").replayPublic()
                         Spacer()
-                        Image(systemName: collapsed ? "chevron.down" : "chevron.up")
+                        Image(systemName: collapsed ? "chevron.down" : "chevron.up").replayPublic()
                     }.font(.system(size: 13, weight: .medium)).padding(.horizontal, 12).frame(minHeight: 44)
                         .background(XJTheme.background).clipShape(RoundedRectangle(cornerRadius: 8))
                         .contentShape(Rectangle())
@@ -100,17 +101,18 @@ struct PlacePickerSurface: View {
                             #endif
                             if !readonly { moved(GeographicPoint(latitude: context.region.center.latitude, longitude: context.region.center.longitude)) }
                         }.accessibilityIdentifier("place.map")
+                        .postHogMask()
                     AppText("●").font(.system(size: 22)).foregroundStyle(XJTheme.primary)
                         .frame(width: 24, height: 24).background(.white).clipShape(Circle())
                         .frame(maxWidth: .infinity, maxHeight: .infinity).allowsHitTesting(false).accessibilityHidden(true)
                 } else {
-                    AppText(busy ? "正在匹配地址位置" : emptyText).font(.system(size: 13)).foregroundStyle(XJTheme.muted)
+                    AppText(busy ? "正在匹配地址位置" : emptyText).replayPublic().font(.system(size: 13)).foregroundStyle(XJTheme.muted)
                         .multilineTextAlignment(.center).padding(.horizontal, 20).padding(.top, 65)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                 }
                 if !readonly {
                 Button { interacted = true; collapsed = false; locate() } label: {
-                    AppText("定位").font(.system(size: 13, weight: .medium)).foregroundStyle(XJTheme.primary).padding(10).background(.white)
+                    AppText("定位").replayPublic().font(.system(size: 13, weight: .medium)).foregroundStyle(XJTheme.primary).padding(10).background(.white)
                         .clipShape(RoundedRectangle(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).stroke(XJTheme.line))
                         .contentShape(Rectangle())
                 }.buttonStyle(.plain)
@@ -126,15 +128,15 @@ struct PlacePickerSurface: View {
                 .allowsHitTesting(!collapsed).accessibilityHidden(collapsed)
                 .background(Color(red: 242 / 255, green: 244 / 255, blue: 247 / 255))
                 .clipShape(RoundedRectangle(cornerRadius: 10))
-            if busy && !readonly { AppText("正在查找地点…").font(.system(size: 12)).foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity, alignment: .leading) }
+            if busy && !readonly { AppText("正在查找地点…").replayPublic().font(.system(size: 12)).foregroundStyle(XJTheme.muted).frame(maxWidth: .infinity, alignment: .leading) }
             if !collapsed && (center != nil || !places.isEmpty) {
-                AppText("地点信息来源：\(AppCopy.text(attribution))").font(.system(size: 10)).foregroundStyle(XJTheme.muted)
+                AppText("地点信息来源：\(AppCopy.text(attribution))").replayPublic().font(.system(size: 10)).foregroundStyle(XJTheme.muted)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             if !message.isEmpty && !readonly {
                 VStack(alignment: .leading, spacing: 8) {
                     AppText(message).font(.system(size: 12)).foregroundStyle(XJTheme.muted).accessibilityIdentifier("place.message")
-                    Button(AppCopy.text(permissionDenied ? "去设置开启" : "重试"), action: permissionDenied ? settings : retry)
+                    Button(AppCopy.text(permissionDenied ? "去设置开启" : "重试"), action: permissionDenied ? settings : retry).replayPublic()
                         .font(.system(size: 13)).foregroundStyle(XJTheme.primary).padding(.horizontal, 14).frame(minHeight: 36).background(XJTheme.soft)
                         .clipShape(RoundedRectangle(cornerRadius: 8)).accessibilityIdentifier("place.retry")
                 }.frame(maxWidth: .infinity, alignment: .leading)
@@ -175,7 +177,7 @@ struct PlacePickerSurface: View {
                     if nearby {
                         resultRow(place) {
                             Button { use(place) } label: {
-                                AppText("使用")
+                                AppText("使用").replayPublic()
                                 .font(.system(size: 13)).foregroundStyle(XJTheme.primary)
                                 .padding(.horizontal, 12).frame(minHeight: 32).background(XJTheme.soft)
                                 .clipShape(RoundedRectangle(cornerRadius: 6)).contentShape(Rectangle())
@@ -183,7 +185,7 @@ struct PlacePickerSurface: View {
                         }
                     } else {
                         Button { use(place) } label: {
-                            resultRow(place) { AppText("选择").font(.system(size: 13)).foregroundStyle(XJTheme.primary).frame(minHeight: 32) }
+                            resultRow(place) { AppText("选择").replayPublic().font(.system(size: 13)).foregroundStyle(XJTheme.primary).frame(minHeight: 32) }
                                 .contentShape(Rectangle())
                         }.buttonStyle(.plain).accessibilityIdentifier("place.result.\(place.id)")
                     }
@@ -194,8 +196,8 @@ struct PlacePickerSurface: View {
     private func resultRow<Action: View>(_ place: PlaceChoice, @ViewBuilder action: () -> Action) -> some View {
         HStack(spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: place.name).font(.system(size: 14, weight: .medium)).foregroundStyle(XJTheme.ink)
-                Text(verbatim: [place.distance, place.address].filter { !$0.isEmpty }.joined(separator: " "))
+                Text(verbatim: place.name).replayPrivate().font(.system(size: 14, weight: .medium)).foregroundStyle(XJTheme.ink)
+                Text(verbatim: [place.distance, place.address].filter { !$0.isEmpty }.joined(separator: " ")).replayPrivate()
                     .font(.system(size: 12)).foregroundStyle(XJTheme.muted).lineLimit(2)
             }.frame(maxWidth: .infinity, alignment: .leading)
             action()

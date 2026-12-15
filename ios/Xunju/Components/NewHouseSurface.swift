@@ -16,7 +16,7 @@ struct NewHouseSurface: View {
                     .background(.white).clipShape(RoundedRectangle(cornerRadius: 14))
                     .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(Color(red: 222/255, green: 223/255, blue: 240/255), lineWidth: 2))
                     .padding(.top, 28).padding(.bottom, 20)
-                    .submitLabel(.done).onSubmit(save).accessibilityIdentifier("prompt.text")
+                    .submitLabel(.done).onSubmit(save).accessibilityIdentifier("prompt.text").replayPrivate()
                     .onChange(of: name) { _, value in name = String(value.prefix(80)); error = "" }
                 if !error.isEmpty { AppText(error).font(.system(size: 14)).foregroundStyle(XJTheme.danger).padding(12).frame(maxWidth: .infinity, alignment: .leading).background(XJTheme.dangerBackground).clipShape(RoundedRectangle(cornerRadius: 10)).padding(.bottom, 12).accessibilityIdentifier("prompt.error") }
                 Button(action: save) { if busy { ProgressView() } else { AppText("创建房源") } }

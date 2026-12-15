@@ -24,9 +24,9 @@ struct AppStoreReviewRow: View {
             openURL(url) { accepted in showingError = !accepted }
         } label: {
             HStack(spacing: 16) {
-                AppText("在 App Store 中评价").fontWeight(.medium).foregroundStyle(XJTheme.ink)
+                AppText("在 App Store 中评价").replayPublic().fontWeight(.medium).foregroundStyle(XJTheme.ink)
                 Spacer(minLength: 0)
-                AppText("›").font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted)
+                AppText("›").replayPublic().font(.system(size: 12, weight: .medium)).foregroundStyle(XJTheme.muted)
             }.font(.system(size: 14)).frame(minHeight: 50).contentShape(Rectangle())
                 .overlay(alignment: .bottom) { XJTheme.line.frame(height: 1) }
         }.buttonStyle(.plain)

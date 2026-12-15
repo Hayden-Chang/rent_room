@@ -118,7 +118,7 @@ struct TouchActionMenu: View {
                     VStack(spacing: 0) {
                         ForEach(actions.indices, id: \.self) { index in
                             Button(action: actions[index].2) {
-                                AppText(actions[index].0)
+                                AppText(actions[index].0).replayPublic()
                                     .font(.body)
                                     .foregroundStyle(actions[index].1 ? XJTheme.danger : XJTheme.ink)
                                     .frame(maxWidth: .infinity, alignment: .leading)

@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import PostHog
 
 struct MediaTile: Identifiable, Equatable {
     enum Kind: String { case image, video }
@@ -46,18 +47,18 @@ struct MediaThumbnail: View {
                 XJTheme.soft
                 if item.kind == .image, let url = item.url, let image = thumbnail(url) {
                     Image(uiImage: image).resizable().scaledToFill()
-                        .frame(width: geometry.size.width, height: height).clipped()
+                        .frame(width: geometry.size.width, height: height).clipped().replayPrivate()
                 } else if item.kind == .video {
                     VStack(spacing: 4) {
-                        AppText("▶").font(.system(size: 30))
-                        AppText("视频").font(.system(size: 11))
+                        AppText("▶").replayPublic().font(.system(size: 30))
+                        AppText("视频").replayPublic().font(.system(size: 11))
                     }.foregroundStyle(XJTheme.primary).frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    Image(systemName: "photo").foregroundStyle(XJTheme.muted)
+                    Image(systemName: "photo").replayPublic().foregroundStyle(XJTheme.muted)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if showsRelation && !item.relation.isEmpty {
-                    AppText(item.relation).font(.system(size: 10)).lineLimit(1)
+                    AppText(item.relation).replayPrivate().font(.system(size: 10)).lineLimit(1)
                         .foregroundStyle(.white).padding(4).frame(maxWidth: .infinity)
                         .background(XJTheme.ink.opacity(0.53))
                 }
@@ -79,7 +80,7 @@ struct MediaGallerySurface: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 8) {
                 ForEach(MediaFilter.allCases, id: \.self) { value in
-                    Button(AppCopy.text(value.rawValue)) { filter = value }
+                    Button(AppCopy.text(value.rawValue)) { filter = value }.replayPublic()
                         .font(.system(size: 13)).padding(.horizontal, 18).frame(minHeight: 36)
                         .foregroundStyle(filter == value ? XJTheme.primary : XJTheme.ink)
                         .background(filter == value ? XJTheme.soft : .white)
@@ -90,8 +91,8 @@ struct MediaGallerySurface: View {
             }
             if visible.isEmpty {
                 VStack(spacing: 12) {
-                    AppText("还没有影像").font(.system(size: 17, weight: .semibold)).frame(height: 25.5)
-                    AppText("把房间、细节和需要确认的地方拍下来。")
+                    AppText("还没有影像").replayPublic().font(.system(size: 17, weight: .semibold)).frame(height: 25.5)
+                    AppText("把房间、细节和需要确认的地方拍下来。").replayPublic()
                         .font(.system(size: 14)).foregroundStyle(XJTheme.muted).frame(height: 21)
                 }.frame(maxWidth: .infinity).padding(.horizontal, 24).padding(.vertical, 56)
                     .accessibilityIdentifier("gallery.empty")
@@ -105,7 +106,7 @@ struct MediaGallerySurface: View {
                                 .accessibilityLabel(AppCopy.text(item.kind == .image ? "预览照片" : "播放视频"))
                                 .accessibilityIdentifier("gallery.preview.\(item.id)")
                             if !readonly || !item.caption.isEmpty { Button { caption(item) } label: {
-                                Text(verbatim: item.caption.isEmpty ? "＋" : item.caption)
+                                Text(verbatim: item.caption.isEmpty ? "＋" : item.caption).replayPublic(when: item.caption.isEmpty)
                                     .font(.system(size: item.caption.isEmpty ? 22 : 13))
                                     .foregroundStyle(item.caption.isEmpty ? XJTheme.muted : XJTheme.ink)
                                     .multilineTextAlignment(.leading).padding(.horizontal, 2).padding(.vertical, 8)
@@ -129,7 +130,7 @@ struct InlineMediaVideo: View {
         _player = State(initialValue: url.map(AVPlayer.init(url:)))
     }
     var body: some View {
-        VideoPlayer(player: player).frame(height: 190).background(.black)
+        VideoPlayer(player: player).frame(height: 190).background(.black).postHogMask()
             .onDisappear { player?.pause() }
             .onChange(of: url) { _, value in player?.pause(); player = value.map(AVPlayer.init(url:)) }
     }

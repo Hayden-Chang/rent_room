@@ -18,15 +18,15 @@ struct HouseLongPressHint: View {
                 : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
             layout {
                 HStack(spacing: 8) {
-                    Image(systemName: "info.circle").accessibilityHidden(true)
-                    Text(AppLanguage.shared.value == .english ? "Long press for more actions" : "长按支持更多操作")
+                    Image(systemName: "info.circle").replayPublic().accessibilityHidden(true)
+                    Text(AppLanguage.shared.value == .english ? "Long press for more actions" : "长按支持更多操作").replayPublic()
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("home.longPressHint.message")
                 }.frame(maxWidth: .infinity, alignment: .leading)
                 Button {
                     withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.2)) { dismissed = true }
                 } label: {
-                    Text(AppLanguage.shared.value == .english ? "Got it" : "我知道了")
+                    Text(AppLanguage.shared.value == .english ? "Got it" : "我知道了").replayPublic()
                         .fontWeight(.medium).fixedSize()
                         .frame(minWidth: 64, minHeight: 44)
                         .contentShape(Rectangle())

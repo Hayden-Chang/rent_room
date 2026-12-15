@@ -28,9 +28,10 @@ struct NativeMapTransport: MapTransport {
 
 struct NativeConfiguration: Decodable {
     let tiandituKey: String
+    let replay: ReplayProject?
     static var current: NativeConfiguration {
         guard let url = Bundle.main.url(forResource: "NativeConfiguration", withExtension: "json"),
-              let data = try? Data(contentsOf: url), let value = try? JSONDecoder().decode(Self.self, from: data) else { return Self(tiandituKey: "") }
+              let data = try? Data(contentsOf: url), let value = try? JSONDecoder().decode(Self.self, from: data) else { return Self(tiandituKey: "", replay: nil) }
         return value
     }
 }

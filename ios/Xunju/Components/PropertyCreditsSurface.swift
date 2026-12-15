@@ -23,7 +23,7 @@ struct PropertyCreditsSurface: View {
                 }
             }
             VStack(spacing: 12) {
-                Text(copy("剩余房源点数", "Property credits remaining"))
+                Text(copy("剩余房源点数", "Property credits remaining")).replayPublic()
                     .font(.subheadline).foregroundStyle(XJTheme.muted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -31,9 +31,9 @@ struct PropertyCreditsSurface: View {
                         .font(.system(size: balanceSize, weight: .bold, design: .rounded))
                         .monospacedDigit().foregroundStyle(XJTheme.primary)
                         .lineLimit(1).minimumScaleFactor(0.5)
-                    Text(copy("点", "credits")).font(.body).foregroundStyle(XJTheme.muted)
+                    Text(copy("点", "credits")).replayPublic().font(.body).foregroundStyle(XJTheme.muted)
                 }.accessibilityElement(children: .combine).accessibilityIdentifier("credits.balance")
-                Text(copy("1 点 = 1 套新增房源", "1 credit = 1 new property"))
+                Text(copy("1 点 = 1 套新增房源", "1 credit = 1 new property")).replayPublic()
                     .font(.subheadline).foregroundStyle(XJTheme.muted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                     .padding(.top, 8).accessibilityIdentifier("credits.rules")
@@ -42,7 +42,7 @@ struct PropertyCreditsSurface: View {
             Button(action: purchase) {
                 HStack(spacing: 8) {
                     if activity == .purchasing { ProgressView().tint(.white) }
-                    Text(purchaseTitle).font(.headline)
+                    Text(purchaseTitle).replayPublic().font(.headline)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 }.padding(.horizontal, 12).padding(.vertical, 14)
                     .frame(maxWidth: .infinity, minHeight: 52)
@@ -50,7 +50,7 @@ struct PropertyCreditsSurface: View {
                 .padding(.horizontal, 20).accessibilityIdentifier("credits.purchase")
 
             if activity == .pending {
-                Text(copy("支付结果正在确认，点数到账前不会增加余额。", "Payment is pending. Credits will appear after confirmation."))
+                Text(copy("支付结果正在确认，点数到账前不会增加余额。", "Payment is pending. Credits will appear after confirmation.")).replayPublic()
                     .font(.subheadline).foregroundStyle(XJTheme.primary)
                     .accessibilityIdentifier("credits.pending")
             }
@@ -61,7 +61,7 @@ struct PropertyCreditsSurface: View {
             Button(action: restore) {
                 HStack(spacing: 8) {
                     if activity == .restoring { ProgressView() }
-                    Text(activity == .restoring ? copy("正在恢复购买记录…", "Restoring purchases…") : copy("恢复购买记录", "Restore purchases"))
+                    Text(activity == .restoring ? copy("正在恢复购买记录…", "Restoring purchases…") : copy("恢复购买记录", "Restore purchases")).replayPublic()
                 }.font(.subheadline).frame(maxWidth: .infinity, minHeight: 44)
             }.buttonStyle(.plain).foregroundStyle(XJTheme.muted).disabled(activity.busy)
                 .accessibilityIdentifier("credits.restore")
