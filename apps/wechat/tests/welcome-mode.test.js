@@ -5,6 +5,19 @@ import {accountWx,localPageFixture} from './helpers/account-fixture.js';
 import {templateConfig} from '../src/lib/templates.js';
 afterEach(()=>vi.useRealTimers());
 const event=mode=>({currentTarget:{dataset:{mode}}});
+it('puts each use case in its own choice and explains the effect of changing the template',()=>{
+ const view=fs.readFileSync('dist/pages/welcome/index.wxml','utf8');
+ for(const [mode,count,scene] of [
+  ['simple','90个检查项','适合时间紧、跟着中介走的场景'],
+  ['detailed','200+检查项','适合有充裕时间、想留完整档案']
+ ]){
+  const choice=view.split('id="mode-'+mode+'"')[1].split('</button>')[0];
+  expect(choice).toContain(count);
+  expect(choice).toContain('<text class="mode-scene">'+scene+'</text>');
+  expect(choice).toContain('catchtap="selectMode"');
+ }
+ expect(view.replace(/<[^>]*>/g,'')).toContain('选完后可在「我的 → 模板」中修改，只影响以后新建的房源');
+});
 function runtime(){
  const m=accountWx();let app,page;
  const wx=m.wx;

@@ -1,2 +1,27 @@
 @import '../home/index.wxss';
-.page{padding-bottom:100px}.selectable{border:1px solid #e5e9f1}.selectable.chosen{border-color:#4d56df}.selectable .house-body{height:126px;padding:12px 11px}.selection-hit{position:absolute;left:4px;bottom:2px;width:44px;height:44px;display:flex;align-items:center;justify-content:center}.selection-check{width:28px;height:28px;border:1px solid #c4cad5;background:#fff;border-radius:9px;color:white;text-align:center;font-size:18px;line-height:26px}.chosen .selection-check{background:#4d56df;border-color:#4d56df}.compare-footer{position:fixed;left:0;right:0;bottom:0;padding:14px 16px 22px;background:#f5f7fb;z-index:10}.compare-footer button{width:100%!important;min-height:52px;border-radius:12px}.compare-footer button[disabled]{background:#e7e9ef;color:#8d95a3;opacity:1}.difference-control{height:48px;padding:0 12px;background:#fff;border-radius:12px;margin:8px 0 20px;font-weight:600}.table{background:#fff;border-radius:14px;overflow:hidden;width:100%}.tr{display:flex;border-bottom:1px solid #e5e9f1;min-height:56px}.th{background:#eceeff;font-weight:600;min-height:74px;align-items:center}.label-cell{width:26%;flex-shrink:0;padding:16px 12px;font-size:12px;color:#667187}.cell{flex:1;min-width:0;padding:16px 6px;font-size:13px;overflow-wrap:anywhere;text-align:center}.different{background:#fff5ce}
+.page{padding-bottom:100px}.selectable{border:1px solid #e5e9f1}.selectable.chosen{border-color:#4d56df}.selectable .house-body{height:126px;padding:12px 11px}.selection-hit{position:absolute;left:4px;bottom:2px;width:44px;height:44px;display:flex;align-items:center;justify-content:center}.selection-check{width:28px;height:28px;border:1px solid #c4cad5;background:#fff;border-radius:9px;color:white;text-align:center;font-size:18px;line-height:26px}.chosen .selection-check{background:#4d56df;border-color:#4d56df}.compare-footer{position:fixed;left:0;right:0;bottom:0;padding:14px 16px 22px;background:#f5f7fb;z-index:10}.compare-footer button{width:100%!important;min-height:52px;border-radius:12px}.compare-footer button[disabled]{background:#e7e9ef;color:#8d95a3;opacity:1}
+.page.results{display:flex;flex-direction:column;height:100vh;padding-bottom:0}
+.results .compare-footer{position:static;flex:none;padding:14px 0 22px}
+.difference-control{flex:none;height:50px;padding:0 12px;background:#fff;border-radius:12px;margin:8px 0 16px;font-weight:600}
+.table-scroll{flex:1;min-height:0;overflow:auto;border-radius:14px;isolation:isolate;-webkit-overflow-scrolling:touch}
+.table{--label-width:120px;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+/* On narrow screens, align two complete value columns at either scroll limit. */
+.table.three{width:480px;min-width:100%;max-width:calc(150% - var(--label-width) / 2)}
+.scroll-hint{font-size:11px;font-weight:400;color:#515f77}
+@media(min-width:512px){.scroll-hint{display:none}}
+.tr{display:flex;min-height:51px;background:#fff;border-bottom:1px solid #e5e9f1}
+.tr.different{background:#fff5ce;border-color:#efe7cb}
+.tr.th{position:sticky;top:0;z-index:2;background:#eceeff;font-weight:600;min-height:56px}
+.label-cell,.cell{display:flex;flex-direction:column;justify-content:center;padding:10px 6px;overflow-wrap:anywhere;word-break:break-all}
+.label-cell{position:sticky;left:0;z-index:1;flex:0 0 var(--label-width);padding-left:12px;color:#515f77;background:inherit;border-right:1px solid #e5e9f1}
+.cell{flex:1;min-width:0;padding-left:4px;padding-right:4px;text-align:center}
+.value{line-height:1.5;white-space:pre-wrap;text-wrap:balance}
+.value.muted{color:#687184;font-size:13px}
+.value.good,.value.bad{display:inline-block;white-space:nowrap;font-weight:600;border-radius:16px;padding:4px 9px}
+.value.good{background:#e8f5ee;color:#246a44}
+.value.bad{background:#fdecea;color:#b9332c}
+.value.long-copy{text-align:left;text-wrap:wrap}
+.collapsed{max-height:3em;overflow:hidden}
+.cell .expand:not([size=mini]){align-self:flex-start;min-width:44px;min-height:44px;padding:6px 8px 6px 0;background:transparent;color:#454dc5;font-size:13px}
+@media(max-width:375px){.table{--label-width:112px}.label-cell{padding-left:9px}}
+@media(max-width:350px){.page.results{padding-left:10px;padding-right:10px}.table{--label-width:100px}.value.good,.value.bad{padding:4px 6px}}
